@@ -1,0 +1,413 @@
+{
+  "title": "wawan-epN-topic",
+  "style": "pixel-sim",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "ttsProvider": "elevenlabs",
+  "ttsKeyGroup": "S2",
+  "voice": "arwfiAiEfIHHZCwcYYx2",
+  "autoSfx": true,
+  "music": {
+    "default": "chiptune"
+  },
+  "pixelPalette": true,
+  "scenes": [
+    {
+      "id": "scene_01",
+      "mood": "hook",
+      "narration": "<HOOK, 1x FARM: 'Hold on, little sprout!' + a mind-blowing everyday question, ~25-30 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [
+        {
+          "sfx": "blip_8bit",
+          "on": "<word from this scene's narration>"
+        }
+      ],
+      "pixel": {
+        "world": "farm",
+        "opts": {
+          "teaserOn": "<word from this scene's narration>",
+          "sparkleOn": "<word from this scene's narration>"
+        },
+        "poses": [
+          {
+            "pose": "wave"
+          },
+          {
+            "pose": "talk",
+            "on": "<word from this scene's narration>",
+            "offset": -3
+          },
+          {
+            "pose": "happy",
+            "on": "<word from this scene's narration>"
+          }
+        ],
+        "faces": [
+          {
+            "face": "surprised",
+            "on": "<word from this scene's narration>",
+            "dur": 16
+          },
+          {
+            "face": "happy",
+            "on": "<word from this scene's narration>"
+          }
+        ],
+        "titles": [
+          {
+            "text": "<HOOK TITLE?!>",
+            "sub": "FARMER WAWAN EXPLAINS",
+            "at": 4,
+            "hold": true
+          }
+        ],
+        "emotes": [
+          {
+            "kind": "?",
+            "on": "<word from this scene's narration>",
+            "dur": 40
+          },
+          {
+            "kind": "!!",
+            "on": "<word from this scene's narration>",
+            "dur": 40
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene_02",
+      "mood": "informative",
+      "narration": "<DIVE 1x->10x: starts with 'Let's zoom under the dirt...' then names the hidden system, ~30 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [],
+      "pixel": {
+        "world": "<10x world>",
+        "opts": {},
+        "dive": {
+          "from": "farm",
+          "target": "boots",
+          "on": "zoom",
+          "pose": "point"
+        },
+        "titles": [
+          {
+            "text": "<SYSTEM NAME>",
+            "sub": "<SHORT SUB>",
+            "at": "settle",
+            "dur": 90,
+            "fill": "#1E293B",
+            "color": "#64FFDA"
+          }
+        ],
+        "leaders": [
+          {
+            "label": "<LABEL>",
+            "anchor": "<anchor>",
+            "dir": "ul",
+            "on": "<word from this scene's narration>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene_03",
+      "mood": "informative",
+      "narration": "<CORE MECHANISM at 10x, same world as scene 2, ~30 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [
+        {
+          "sfx": "pop",
+          "on": "<word from this scene's narration>"
+        }
+      ],
+      "pixel": {
+        "world": "<same 10x world>",
+        "opts": {},
+        "titles": [
+          {
+            "text": "<MECHANISM>",
+            "sub": "<SUB>",
+            "at": 4,
+            "dur": 88
+          }
+        ],
+        "leaders": [
+          {
+            "label": "<LABEL>",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>",
+            "until": {
+              "on": "<word from this scene's narration>"
+            }
+          },
+          {
+            "label": "<LABEL>",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene_04",
+      "mood": "informative",
+      "narration": "<DIVE 10x->100x: 'Now let's zoom in one hundred times...' + what happens inside, ~32 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [
+        {
+          "sfx": "ding",
+          "on": "<word from this scene's narration>"
+        }
+      ],
+      "pixel": {
+        "world": "<100x world>",
+        "exit": "mosaic",
+        "dive": {
+          "from": "<10x world>",
+          "target": "<anchor in the 10x world>",
+          "on": "zoom",
+          "lockColor": "#64FFDA"
+        },
+        "faces": [
+          {
+            "face": "surprised",
+            "on": "hundred",
+            "dur": 30
+          }
+        ],
+        "titles": [
+          {
+            "text": "<MICRO TITLE>",
+            "sub": "100× ZOOM",
+            "at": "settle",
+            "dur": 80,
+            "fill": "#231233",
+            "color": "#64FFDA"
+          }
+        ],
+        "leaders": [
+          {
+            "label": "<LABEL>",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene_05",
+      "mood": "informative",
+      "narration": "<PLOT TWIST #1 at 10x: the surprising discovery. Hedge it if it is contested! ~32 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [
+        {
+          "sfx": "heal_chime",
+          "on": "<word from this scene's narration>"
+        }
+      ],
+      "pixel": {
+        "world": "<10x world>",
+        "enter": "mosaic",
+        "exit": "mosaic",
+        "pullOut": {
+          "target": "<anchor>"
+        },
+        "faces": [
+          {
+            "face": "happy"
+          }
+        ],
+        "titles": [
+          {
+            "text": "<TWIST TITLE>",
+            "sub": "<SUB>",
+            "at": "settle",
+            "dur": 70
+          }
+        ],
+        "leaders": [
+          {
+            "label": "<LABEL>",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>"
+          }
+        ],
+        "emotes": [
+          {
+            "kind": "♥",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>",
+            "dur": 40
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene_06",
+      "mood": "informative",
+      "narration": "<PLOT TWIST #2: action / defence beat with an impact moment, ~32 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [
+        {
+          "sfx": "alert_8bit",
+          "on": "<word from this scene's narration>"
+        }
+      ],
+      "pixel": {
+        "world": "<10x world>",
+        "enter": "mosaic",
+        "exit": "mosaic",
+        "titles": [
+          {
+            "text": "<ACTION TITLE!>",
+            "sub": "<SUB>",
+            "at": 4,
+            "dur": 80,
+            "fill": "#4A1212",
+            "color": "#FF8A80"
+          }
+        ],
+        "leaders": [
+          {
+            "label": "<LABEL>",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>",
+            "color": "#FF5252"
+          }
+        ],
+        "emotes": [
+          {
+            "kind": "!!",
+            "anchor": "<anchor>",
+            "on": "<word from this scene's narration>",
+            "dur": 40
+          }
+        ],
+        "shake": [
+          {
+            "on": "<word from this scene's narration>",
+            "amp": 3,
+            "sfx": "thud"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene_07",
+      "mood": "outro",
+      "narration": "<FARM TIP + OUTRO at 1x: a practical takeaway for kids / backyard farmers, then 'Stay curious, keep growing!', ~30 words>",
+      "science": [
+        {
+          "claim": "<the fact this scene states>",
+          "status": "solid | emerging | contested",
+          "source": "<real paper or textbook>"
+        }
+      ],
+      "sfxCues": [
+        {
+          "sfx": "heal_chime",
+          "on": "growing"
+        }
+      ],
+      "pixel": {
+        "world": "farm",
+        "opts": {
+          "sparkleAt": 0
+        },
+        "enter": "mosaic",
+        "pullOut": {
+          "target": "boots"
+        },
+        "loopOut": true,
+        "poses": [
+          {
+            "pose": "hold_greens"
+          },
+          {
+            "pose": "happy",
+            "on": "<word from this scene's narration>"
+          },
+          {
+            "pose": "wave",
+            "on": "Stay"
+          }
+        ],
+        "faces": [
+          {
+            "face": "happy",
+            "on": "<word from this scene's narration>"
+          }
+        ],
+        "titles": [
+          {
+            "text": "<FARM TIP!>",
+            "sub": "FARM TIP",
+            "at": 20,
+            "until": {
+              "on": "Stay",
+              "offset": -4
+            }
+          },
+          {
+            "text": "STAY CURIOUS!",
+            "sub": "@FARMERWAWAN",
+            "on": "Stay",
+            "hold": true,
+            "color": "#FFD54F"
+          }
+        ],
+        "emotes": [
+          {
+            "kind": "♥",
+            "on": "<word from this scene's narration>",
+            "dur": 40
+          },
+          {
+            "kind": "+",
+            "on": "growing",
+            "dur": 26
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "title": "__TITLE__",
+  "style": "mechanism-explainer",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "ttsProvider": "elevenlabs",
+  "ttsModel": "eleven_v4",
+  "voice": "arwfiAiEfIHHZCwcYYx2",
+  "scenes": [
+    { "id": "s1_hook", "narration": "Hook: one question + one shocking number. End with: Kita pelanin, terus kita bongkar." },
+    { "id": "s2_q1", "narration": "Pertama, <question 1>? <answer in 2-3 short sentences>" },
+    { "id": "s3_q2", "narration": "Kedua, <question 2>? <answer>" },
+    { "id": "s4_q3", "narration": "Ketiga, <question 3>? <answer>" },
+    { "id": "s5_bareng", "narration": "Jadi, <step>, <step>, <step>. <the shocking number again, as the payoff>." }
+  ]
+}
