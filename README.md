@@ -42,6 +42,11 @@ The skills' commands assume `.agents/skills/<name>/`.
 **Requirements:** Node.js 18+, Python 3.10+, FFmpeg, `pip install edge-tts numpy`.
 Remotion downloads its own headless Chrome on the first render.
 
+**Voice:** edge-tts works out of the box for free. For the natural voices in our videos we use
+[ElevenLabs](https://try.elevenlabs.io/jlpkxx4ijwmk)* (set `ELEVENLABS_API_KEY`, then `"ttsProvider": "elevenlabs"` in the storyboard).
+
+<sub>* Affiliate link: signing up through it supports this project at no extra cost to you.</sub>
+
 ## Use it
 
 Ask your agent (Claude Code, Codex, Gemini CLI, Antigravity, ...) something like:
@@ -59,7 +64,7 @@ The agent then runs the pipeline:
 
 1. **Storyboard** → `projects/<slug>/storyboard.json` (scenes, narration, beats on spoken phrases)
 2. **Scaffold** → `node .agents/skills/code-video-studio/scripts/scaffold_project.mjs --slug <slug> --style <style>`
-3. **Voice first** → `generate_tts.py` (edge-tts free by default; ElevenLabs, OpenAI, Gemini supported) writes
+3. **Voice first** → `generate_tts.py` (edge-tts free by default; [ElevenLabs](https://try.elevenlabs.io/jlpkxx4ijwmk)*, OpenAI, Gemini supported) writes
    `timeline.json` with word-level timings. Voice duration drives every scene.
 4. **SFX + music** → `generate_sfx.py`, `generate_bgm.py` (procedural, copyright-free, deterministic)
 5. **Scenes** → composed from the Studio-Kit, every animation cued to a word: `at={cue("dua puluh juta")}`
