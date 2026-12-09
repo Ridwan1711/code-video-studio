@@ -84,20 +84,41 @@ optionally the Lightning 4-step LoRA and the two AnyPose LoRAs at 0.7), then "Sa
 
 1. Map the guide joints onto the cut-out: vertically by the figure's height, horizontally by the torso's
    centre and width (measured on mid-torso rows), so a tail, backpack or cape does not shift them.
-2. Neck = the narrowest row between the head centre and the shoulders.
-3. Each arm is traced from mid upper arm outwards: cross-sections perpendicular to the arm, each taking
-   the run nearest the previous centre, until the limb ends or runs into something much wider (a tail or
-   prop touching the hand). The last section is the hand tip. A line fit through the section centres is the arm axis (the shoulder and
-   hand are moved onto it) and the half widths give the arm and hand radius. Elbow at 45 %, wrist at 80 %.
+2. Arms, hand first: the hand tip is the farthest figure pixel along the arm direction near shoulder
+   height (a T-pose hand is the figure's horizontal extreme). A candidate is kept only if a trace from it
+   leads back to the shoulder, so a tail or prop reaching further than the hand is skipped. The hand span
+   sets the shoulders' horizontal scale. The trace (cross-sections from the hand to the shoulder) clips
+   anything attached on one side only (hair hanging under a sleeve); a line fit through its centres is the
+   arm axis, the half widths give the arm and hand radius. Elbow at 45 %, wrist at 80 %.
+3. Neck = the narrowest row between the head centre and the shoulders, never below the top of the arms.
 4. Parts: `body` (everything below the neck, breathes; reaches a band under the chin), `head` (tilts on the
    neck), `arm_X_upper` (capsule shoulder-elbow, swings on the shoulder), `arm_X_lower` (forearm + hand,
    swings on the elbow, child of the upper arm). The body is repainted only in a half-disc behind each
    shoulder (`fill_under` with `within`), so lifting an arm shows torso, not a ghost arm.
-5. `_joints.png` shows the joints, the cut outlines and the pivots: look at it before `--build`.
+5. `_joints.png` shows the joints, the cut outlines, the pivots and a coordinate grid: look at it before `--build`.
 
-Fix a wrong joint with `--joints fix.json` (`{"elbow_l": [x, y]}`), add blinking with
-`--eyes "cx,cy,rx,ry;cx,cy,rx,ry"` (read them off the cut-out), add a tail, ears or a backpack part by
-hand (see `example-cat-parts.json`), then run `split_parts.py`.
+The silhouette cannot see an arm that is drawn over hair of the same outline (long twin tails hanging
+next to the sleeves, a cape). Then the joints are wrong: read the right ones off the grid in
+`_joints.png` and pass them, with the arm thickness, which the silhouette cannot measure either:
+
+```bash
+# fix.json: {"neck": [480, 530], "shoulder_l": [272, 639], "hand_l": [25, 694], "shoulder_r": [650, 639], "hand_r": [885, 722]}
+python -I $S/auto_rig.py neko_front_nobg.png --pose t --heads 2.4 --joints fix.json --arm-radius 44 --hand-radius 62 \
+  --eyes "390,395,48,50;585,395,48,50" --tail "356,1000;300,1035;240,1052;170,1047;130,1015;112,980" --tail-width 104 \
+  --out neko_front_parts.json --build public/rig_neko_front
+# back view: the tail hangs in front of the body
+python -I $S/auto_rig.py neko_back_nobg.png --pose t --heads 2.4 --view back --joints fix_back.json --arm-radius 42 \
+  --hand-radius 60 --tail "500,868;525,945;...;803,880" --tail-width 72 --tail-front --out neko_back_parts.json
+```
+
+Elbow and wrist follow a fixed shoulder or hand unless given too. `--arm-radius` / `--hand-radius` are
+half sizes in px (spread fingers need a bigger hand). `--tail` is the tail's centre line, base first,
+`--tail-width` its thickness with the outline plus a few px: too thin leaves a static copy of the tail's
+outline behind when it swings. Ears or a backpack: add a part by hand (see `example-cat-parts.json`).
+
+A character sheet (front + back on one image, with a title, labels, colour swatches, a floor shadow):
+cut each view out with `remove_bg.py sheet.png front.png --crop x,y,w,h --tol 12`; a lower `--tol` keeps a
+pastel outfit that is close to the background colour (a pink hoodie on a pink sheet).
 
 ## Animating it
 

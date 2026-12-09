@@ -85,6 +85,11 @@ python -I $S/auto_rig.py out/fox_a_back_nobg.png --guide out/guide_a_back.json -
 | Re-pose | `scripts/repose.py` | Sends [character, mannequin] to an image-edit model: Qwen-Image-Edit-2511 + AnyPose LoRA (Apache-2.0). Back view = turn-around of the new front. Cuts every result out. Backends: `auto` (default: fal when `FAL_KEY` is set, else web), `web` (**free**: prompt + upload list for a chat app, then `--finish`), `fal` (**PAID API KEY**), `comfyui` (local GPU, your API workflow with placeholders). |
 | Auto-rig | `scripts/auto_rig.py` | Snaps the guide joints to the silhouette (neck, arm axis, hand tip, limb radius) and writes a `split_parts.py` spec: body, head, upper arm and forearm per side, with pivots, parents and idle motions. `--build` runs `split_parts.py`. |
 
+Always look at `<out>_joints.png` before `--build`. Hair or a cape over the arms hides them from the
+silhouette: fix the joints with `--joints` + `--arm-radius` (read them off its grid), add a tail with
+`--tail x,y;x,y;...` (`--tail-front` on a back view). Already have an A/T-pose sheet? Skip `repose.py`:
+crop each view with `remove_bg.py --crop` and go straight to `auto_rig.py --pose t|a --heads N`.
+
 Gestures (wave, point) go through `VectorRig` `overrides` on `arm_r_upper` / `arm_r_lower`. Details,
 ComfyUI placeholders, how joints are found, animation recipes and limits:
 [references/pose-normalize.md](./references/pose-normalize.md).

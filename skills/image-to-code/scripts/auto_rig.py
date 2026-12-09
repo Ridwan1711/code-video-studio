@@ -123,17 +123,23 @@ def detect_rtmlib(bgr: np.ndarray) -> dict | None:
 
 
 def trace_limb(mask: np.ndarray, start: np.ndarray, d: np.ndarray, L: float) -> tuple[list, list]:
-    """Follow a limb from `start` along `d` (unit), up to 1.8 L. Returns cross-section centres and half widths."""
+    """Follow a limb from `start` (its far end, e.g. the hand tip) along `d` (unit) for up to L px.
+
+    Each step takes a cross-section perpendicular to the current direction and keeps the run of pixels
+    nearest the previous centre. Something attached on one side only (hair under a sleeve) is clipped off;
+    both sides widening at once (a cuff, a puffy sleeve) is kept. The trace stops where the limb ends. Returns section centres and half widths.
+    """
     h, w = mask.shape
-    step = max(2.0, 0.025 * L)
-    c = np.array(start, np.float32) + 0.4 * L * d  # start mid upper arm: at the shoulder the arm merges with the torso
+    step = max(2.0, 0.02 * L)
+    c = np.array(start, np.float32)
     dcur = np.array(d, np.float32)
     cen, half = [], []
-    travelled = 0.4 * L
-    while travelled < 1.8 * L:
+    travelled = 0.0
+    edges_prev = None
+    while travelled < L:
         p = c + step * dcur
         nrm = np.array([-dcur[1], dcur[0]], np.float32)
-        reach = 0.25 * L if not half else max(3 * step, 1.6 * half[-1] + step)
+        reach = 0.2 * L if not half else max(3 * step, 1.6 * max(half) + step, 0.08 * L)
         offs = np.arange(-reach, reach + 1, 1.0, dtype=np.float32)
         q = (p[None, :] + offs[:, None] * nrm[None, :]).round().astype(int)
         ok = (q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)
@@ -145,86 +151,154 @@ def trace_limb(mask: np.ndarray, start: np.ndarray, d: np.ndarray, L: float) -> 
         runs = list(zip(edges[::2], edges[1::2]))
         mid0 = len(offs) // 2
         r0, r1 = min(runs, key=lambda r: 0 if r[0] <= mid0 < r[1] else min(abs(r[0] - mid0), abs(r[1] - mid0)))
-        if not (r0 <= mid0 < r1) and min(abs(r0 - mid0), abs(r1 - mid0)) > max(2.0, 0.5 * (half[-1] if half else step)):
-            break  # the limb ended here; the nearest pixels belong to something else
-        hw = (r1 - r0) / 2
-        if len(half) >= 4 and hw > 2.4 * float(np.median(half)):
-            break  # ran into something wider (a tail or a prop touching the hand)
+        if not (r0 <= mid0 < r1) and min(abs(r0 - mid0), abs(r1 - mid0)) > (0.5 * half[-1] + 2 if half else 0.1 * L):
+            break  # the nearest pixels belong to something else
+        if edges_prev is not None and len(half) >= 3:
+            # something attached on one side (hair hanging under a sleeve, a strap): clip that side to the
+            # limb's own edge and keep going; attached on both sides means the limb has joined the body
+            lo_prev, hi_prev = edges_prev
+            g = 0.3 * half[-1] + step
+            lo_now, hi_now = offs[r0], offs[r1 - 1]
+            lo_jump, hi_jump = lo_now < lo_prev - g, hi_now > hi_prev + g
+            if lo_jump and hi_jump:  # both sides widen: a cuff, a puffy sleeve, the shoulder. Keep it.
+                lo_jump = hi_jump = False
+            if lo_jump:
+                r0 = int(np.searchsorted(offs, lo_prev - 0.5 * g))
+            if hi_jump:
+                r1 = int(np.searchsorted(offs, hi_prev + 0.5 * g)) + 1
+        edges_prev_next = (offs[r0], offs[r1 - 1])
         nc = p + nrm * (offs[r0] + offs[r1 - 1]) / 2
         if cen:
             nd = nc - cen[-1]
             nd /= np.linalg.norm(nd) or 1.0
-            dcur = 0.75 * dcur + 0.25 * nd
+            dcur = 0.8 * dcur + 0.2 * nd
             dcur /= np.linalg.norm(dcur) or 1.0
         cen.append(nc)
-        half.append(hw)
+        half.append((r1 - r0) / 2)
+        # edges relative to the new centre, for the next section
+        mid_off = (offs[r0] + offs[r1 - 1]) / 2
+        edges_prev = (edges_prev_next[0] - mid_off, edges_prev_next[1] - mid_off)
         c = nc
         travelled += step
     return cen, half
 
 
 def refine(j: dict, mask: np.ndarray, pose: str, unit: float) -> tuple[dict, dict]:
-    """Snap mapped joints to the silhouette. Returns joints and limb radii (px)."""
+    """Snap mapped joints to the silhouette. Returns joints and limb radii (px).
+
+    Arms are found from the hand inwards: the hand tip is the farthest figure pixel in the arm's direction
+    within a band around the expected arm line (a T-pose hand is the figure's horizontal extreme at
+    shoulder height). The hand span sets the horizontal scale of the guide's shoulders (hair or a hood
+    can hide the real shoulder line), then the arm is traced from the hand to the shoulder to fit its
+    axis and measure its thickness.
+    """
     h, w = mask.shape
-    dt = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
     j = {k: list(v) for k, v in j.items()}
-    # neck = narrowest row between the head centre and the shoulders (within the torso's column band)
-    sh_y = (j["shoulder_l"][1] + j["shoulder_r"][1]) / 2
+    ys, xs = np.nonzero(mask)
+    pts = np.stack([xs, ys], 1).astype(np.float32)
     cx = (j["shoulder_l"][0] + j["shoulder_r"][0]) / 2
-    half = abs(j["shoulder_r"][0] - j["shoulder_l"][0]) * 0.75
-    lo, hi = int(j["head"][1] + 0.25 * (sh_y - j["head"][1])), int(sh_y + 0.04 * unit)
-    xs0, xs1 = int(max(0, cx - half)), int(min(w, cx + half))
-    if hi > lo + 2:
-        widths = mask[lo:hi, xs0:xs1].sum(axis=1).astype(float)
-        widths = np.convolve(widths, np.ones(3) / 3, mode="same")
-        ny = lo + int(np.argmin(widths[1:-1])) + 1 if len(widths) > 2 else lo
-        j["neck"] = [cx, float(ny)]
+    sh_y0 = (j["shoulder_l"][1] + j["shoulder_r"][1]) / 2
+    ang = 0.0 if pose == "t" else math.radians(45.0)
     radii = {}
+    cands: dict = {}
+    for s, sgn in (("l", -1.0), ("r", 1.0)):
+        o = np.array([cx, sh_y0], np.float32)
+        d = np.array([sgn * math.cos(ang), math.sin(ang)], np.float32)
+        rel = pts - o
+        t = rel @ d
+        perp = np.abs(rel[:, 0] * d[1] - rel[:, 1] * d[0])
+        sel = (t > 0.2 * unit) & (perp < 0.6 * unit)
+        if sel.sum() >= 20:
+            cands[s] = (t[sel], pts[sel])
+    sh_guess = {s: np.array(j[f"shoulder_{s}"], np.float32) for s in SIDES}
+
+    def best_tip(s: str, k: float = 1.0) -> np.ndarray | None:
+        """Farthest pixels along the arm direction whose trace leads back to the shoulder: a tail or a prop
+        that reaches further than the hand is traced to the hips (or nowhere) and skipped."""
+        tt, cand = cands[s]
+        keep = np.ones(len(tt), bool)
+        sh0 = sh_guess[s].copy()
+        sh0[0] = cx + (sh0[0] - cx) * k
+        first = None
+        for _ in range(4):
+            if keep.sum() < 20:
+                break
+            tk, ck = tt[keep], cand[keep]
+            tip = ck[tk >= np.percentile(tk, 99.7)].mean(axis=0)
+            first = tip if first is None else first
+            target = sh0.copy()
+            if pose == "t":
+                target[1] = tip[1]
+            L = float(np.linalg.norm(tip - target)) or 1.0
+            cen, _ = trace_limb(mask, tip, (target - tip) / L, L)
+            if len(cen) >= 6 and float(np.linalg.norm(cen[-1] - target)) < 0.4 * unit:
+                return tip
+            keep &= np.linalg.norm(cand - tip, axis=1) > 0.4 * unit
+        return first
+
+    tips = {s: best_tip(s) for s in cands}
+    if len(tips) == 2 and all(v is not None for v in tips.values()):  # second pass, shoulders scaled by the first tips' span
+        g_span = j["hand_r"][0] - j["hand_l"][0]
+        k0 = (tips["r"][0] - tips["l"][0]) / g_span if g_span > 1 else 1.0
+        tips = {s: best_tip(s, k0) for s in cands}
+    tips = {s: v for s, v in tips.items() if v is not None}
+    if len(tips) == 2:
+        # horizontal scale from the arm span: the shoulders sit where the guide has them relative to the hands
+        g_span = j["hand_r"][0] - j["hand_l"][0]
+        k = (tips["r"][0] - tips["l"][0]) / g_span if g_span > 1 else 1.0
+        for s in SIDES:
+            j[f"shoulder_{s}"][0] = cx + (j[f"shoulder_{s}"][0] - cx) * k
     for s in SIDES:
-        sh = np.array(j[f"shoulder_{s}"], np.float32)
-        tip0 = np.array(j[f"hand_{s}"], np.float32)
-        d = tip0 - sh
-        L = float(np.linalg.norm(d)) or 1.0
-        d /= L
-        # walk down the arm from the shoulder: cross-sections perpendicular to the arm, each one taking the run
-        # of pixels nearest the previous centre. Following the limb (not "the farthest pixel") keeps a tail, a
-        # bag strap or a sword next to the hand from being taken for the hand.
-        cen_l, half_l = trace_limb(mask, sh, d, L)
-        if len(cen_l) >= 4:
-            last = cen_l[-1]
-            dir_end = cen_l[-1] - cen_l[max(0, len(cen_l) - 4)]
-            dir_end = dir_end / (np.linalg.norm(dir_end) or 1.0)
-            tip = last + dir_end * half_l[-1] * 0.8  # round finger end beyond the last section
-        else:
-            tip = tip0
+        if s not in tips:
+            radii[s] = {"arm": 0.12 * unit, "hand": 0.15 * unit}
+            continue
+        tip = tips[s]
+        sh0 = np.array(j[f"shoulder_{s}"], np.float32)
+        if pose == "t":
+            sh0[1] = tip[1]  # straight arm: the shoulder is level with the hand until the fit says otherwise
+        L = float(np.linalg.norm(tip - sh0)) or 1.0
+        cen, half = trace_limb(mask, tip, (sh0 - tip) / L, L)
+        if len(cen) < 6:
+            radii[s] = {"arm": 0.12 * unit, "hand": 0.15 * unit}
+            j[f"hand_{s}"] = tip.tolist()
+            continue
+        cen, half = np.array(cen), np.array(half)
+        n = len(cen)
+        inner = np.arange(n) >= int(n * 0.35)  # forearm and upper arm, not the hand
+        med = float(np.median(half[inner]))
+        good = inner & (half < 1.8 * med)
+        if good.sum() < 3:
+            good = np.ones(n, bool)
+        c = cen[good].mean(axis=0)
+        _, _, vt = np.linalg.svd(cen[good] - c)
+        axis = vt[0] if vt[0] @ (tip - c) > 0 else -vt[0]  # points to the hand
+        r_arm = float(np.percentile(half[good], 85))
+        r_hand = max(float(half[: max(1, n // 4)].max()), r_arm * 0.8)
+        sh = c + float((sh0 - c) @ axis) * axis
+        tip = c + float((tip - c) @ axis) * axis
         v = tip - sh
         Lr = float(np.linalg.norm(v)) or 1.0
         v /= Lr
-        cen = list(cen_l)
-        half = list(half_l)
-        ks = [float((c - sh) @ v) / Lr for c in cen_l]
-        if len(cen) >= 4:
-            cen, half, ks = np.array(cen), np.array(half), np.array(ks)
-            arm_sel = ks < 0.75
-            med = float(np.median(half[arm_sel])) if arm_sel.any() else float(np.median(half))
-            good = half < 1.8 * med  # skip sections that ran into the torso
-            c = cen[good].mean(axis=0)
-            _, _, vt = np.linalg.svd(cen[good] - c)
-            d2 = vt[0] if vt[0] @ v > 0 else -vt[0]
-            sh = c + ((sh - c) @ d2) * d2
-            tip = c + ((tip - c) @ d2) * d2
-            j[f"shoulder_{s}"] = sh.tolist()
-            r_arm = float(np.percentile(half[arm_sel & good], 85)) if (arm_sel & good).any() else med
-            r_hand = max(float(half[~arm_sel].max()) if (~arm_sel).any() else r_arm, r_arm)
-        else:
-            r_arm = r_hand = float(dt[int(min(max(tip[1], 0), h - 1)), int(min(max(tip[0], 0), w - 1))]) or 0.12 * unit
-        v = tip - sh
-        Lr = float(np.linalg.norm(v)) or 1.0
-        v /= Lr
+        j[f"shoulder_{s}"] = sh.tolist()
         j[f"hand_{s}"] = tip.tolist()
         j[f"elbow_{s}"] = (sh + 0.45 * Lr * v).tolist()
         j[f"wrist_{s}"] = (sh + 0.80 * Lr * v).tolist()
         radii[s] = {"arm": r_arm, "hand": r_hand}
+    # neck = narrowest row between the head centre and the shoulders, but never lower than the top of the
+    # arms (a hood or hair can make the narrowest row land on the face or the collar)
+    sh_y = (j["shoulder_l"][1] + j["shoulder_r"][1]) / 2
+    cx = (j["shoulder_l"][0] + j["shoulder_r"][0]) / 2
+    r_avg = (radii["l"]["arm"] + radii["r"]["arm"]) / 2
+    half_w = abs(j["shoulder_r"][0] - j["shoulder_l"][0]) * 0.6
+    lo, hi = int(j["head"][1] + 0.25 * (sh_y - j["head"][1])), int(sh_y)
+    ny = sh_y - 1.3 * r_avg
+    xs0, xs1 = int(max(0, cx - half_w)), int(min(w, cx + half_w))
+    if hi > lo + 2 and xs1 > xs0:
+        widths = mask[lo:hi, xs0:xs1].sum(axis=1).astype(float)
+        widths = np.convolve(widths, np.ones(3) / 3, mode="same")
+        if len(widths) > 2:
+            ny = max(ny, lo + int(np.argmin(widths[1:-1])) + 1)
+    j["neck"] = [cx, float(min(ny, sh_y - 0.3 * r_avg))]
     j = {k: [float(v[0]), float(v[1])] for k, v in j.items()}
     return j, radii
 
@@ -291,8 +365,50 @@ def build_spec(image_rel: str, j: dict, radii: dict, size: tuple[int, int], view
     return spec
 
 
+def add_tail(spec: dict, mask: np.ndarray, line: list[list[float]], width: float, in_front: bool, amp: float = 4.0) -> None:
+    """Add a swinging tail part along a centre line (base first). Behind the body (front view): the body
+    covers its base. In front of the body (back view): the body is repainted under it, but only inside the
+    body's own outline, so a swing does not leave a ghost tail over the background."""
+    h, w = mask.shape
+    pts = np.array(line, np.int32)
+    m = np.zeros((h, w), np.uint8)
+    cv2.polylines(m, [pts], False, 255, int(width))
+    for p in (pts[0], pts[-1]):
+        cv2.circle(m, (int(p[0]), int(p[1])), int(width) // 2, 255, -1)
+    cnts, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    poly = cv2.approxPolyDP(max(cnts, key=cv2.contourArea), 2, True).reshape(-1, 2).tolist()
+    tail = {"name": "tail", "poly": poly, "parent": "body", "pivot": [int(pts[0][0]), int(pts[0][1])],
+            "motion": {"type": "swing", "amp": amp, "period": 48}}
+    body = next(p for p in spec["parts"] if p["name"] == "body")
+    body["subtract"].append("tail")
+    if not in_front:
+        spec["parts"].insert(0, tail)
+        return
+    y0, y1 = int(pts[:, 1].min()) - 10, int(pts[:, 1].max()) + 40
+    band = mask.copy()
+    band[: max(0, y0)] = False
+    band[y1:] = False
+    band &= m == 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(band.astype(np.uint8))
+    if n > 1:
+        big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        ys, xs = np.nonzero(lab == big)
+        hull = cv2.convexHull(np.stack([xs, ys], 1).astype(np.int32)).reshape(-1, 2).tolist()
+        body["fill_under"].append({"name": "tail", "within": hull})
+    spec["parts"].insert(spec["parts"].index(body) + 1, tail)
+
+
 def joints_preview(bgra: np.ndarray, spec: dict) -> np.ndarray:
     img = checkerboard_preview(bgra)
+    h, w = img.shape[:2]
+    for x in range(0, w, 50):  # coordinate grid, so wrong joints can be read off and fixed with --joints
+        cv2.line(img, (x, 0), (x, h), (205, 205, 205) if x % 100 else (150, 150, 150), 1)
+        if x % 100 == 0:
+            cv2.putText(img, str(x), (x + 2, 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (90, 90, 90), 1, cv2.LINE_AA)
+    for y in range(0, h, 50):
+        cv2.line(img, (0, y), (w, y), (205, 205, 205) if y % 100 else (150, 150, 150), 1)
+        if y % 100 == 0:
+            cv2.putText(img, str(y), (2, y - 2), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (90, 90, 90), 1, cv2.LINE_AA)
     colors = [(60, 60, 230), (60, 180, 60), (230, 120, 40), (200, 60, 200), (40, 200, 220), (160, 100, 40)]
     for i, p in enumerate(spec["parts"]):
         c = colors[i % len(colors)]
@@ -327,7 +443,12 @@ def main() -> None:
     ap.add_argument("--view", choices=["front", "back"], help="default: the guide's view, else front")
     ap.add_argument("--detect", choices=["silhouette", "rtmlib"], default="silhouette")
     ap.add_argument("--joints", help="JSON {name: [x, y]} overriding joints (after detection)")
+    ap.add_argument("--arm-radius", type=float, help="arm half-thickness in px (overrides the measured one; use it when hair or a cape hides the arm's outline)")
+    ap.add_argument("--hand-radius", type=float, help="hand half-size in px (spread fingers need more than the arm)")
     ap.add_argument("--eyes", help="blink eyes on the front view: cx,cy,rx,ry;cx,cy,rx,ry (cut-out pixels)")
+    ap.add_argument("--tail", help="tail centre line, base first: x,y;x,y;... (read it off the _joints.png grid)")
+    ap.add_argument("--tail-width", type=float, default=70, help="tail thickness in px incl. outline (+ a margin)")
+    ap.add_argument("--tail-front", action="store_true", help="tail in front of the body (back view); default behind")
     ap.add_argument("--colors", type=int, default=48)
     ap.add_argument("--build", help="run split_parts.py into this folder (part SVGs + rig.json)")
     a = ap.parse_args()
@@ -357,7 +478,19 @@ def main() -> None:
                 j[f"hand_{s}"] = (wr + 0.5 * (wr - el)).tolist()
     j, radii = refine(j, mask, pose, unit)
     if a.joints:
-        j.update(json.loads(Path(a.joints).read_text(encoding="utf-8")))
+        fix = json.loads(Path(a.joints).read_text(encoding="utf-8"))
+        j.update({k: [float(v[0]), float(v[1])] for k, v in fix.items()})
+        for s in SIDES:  # elbow / wrist follow a moved shoulder or hand unless given too
+            sh, tip = np.array(j[f"shoulder_{s}"]), np.array(j[f"hand_{s}"])
+            if f"elbow_{s}" not in fix:
+                j[f"elbow_{s}"] = (sh + 0.45 * (tip - sh)).tolist()
+            if f"wrist_{s}" not in fix:
+                j[f"wrist_{s}"] = (sh + 0.80 * (tip - sh)).tolist()
+    if a.arm_radius:
+        radii = {s: {"arm": a.arm_radius, "hand": a.hand_radius or max(radii[s]["hand"], a.arm_radius)} for s in SIDES}
+    elif a.hand_radius:
+        for s in SIDES:
+            radii[s]["hand"] = a.hand_radius
     out = Path(a.out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -365,6 +498,9 @@ def main() -> None:
     except ValueError:
         rel = Path(cut_path)
     spec = build_spec(rel.as_posix(), j, radii, (w, h), view, parse_eyes(a.eyes), a.colors)
+    if a.tail:
+        line = [[float(v) for v in pt.split(",")] for pt in a.tail.split(";") if pt.strip()]
+        add_tail(spec, mask, line, a.tail_width, a.tail_front)
     out.write_text(json.dumps(spec, indent=1), encoding="utf-8")
     prev = out.with_name(out.stem + "_joints.png")
     cv2.imwrite(str(prev), joints_preview(bgra, spec))
