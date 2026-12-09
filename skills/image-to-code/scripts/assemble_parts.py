@@ -18,8 +18,10 @@ Steps
      guess: fix labels.json and rerun with --labels.
   3. Joints from shape: rounded joint ends (cap centres), the torso's neck stub, collar, shoulder caps
      and thigh stubs. Each part is moved so its joint cap sits on the parent's joint (caps coincide, so a
-     rotation about the pivot opens no gap). Layer order back to front: tail, hair, legs, forearms,
-     upper arms, torso, head.
+     rotation about the pivot opens no gap). Arms drawn too long are shortened to --arm-span by tucking
+     each piece under its parent; hair pieces are turned inward (--hair-angle) and tucked behind the hood.
+     Layer order back to front: tail, hair, forearms, upper arms, torso, legs (over the thigh stubs,
+     under the hem), head.
   4. Vector: one palette for all parts (from the sheet), every part traced into a canvas-size SVG
      (+ PNG), rig.json with pivots, parents and idle motions, assembled.png to check.
 
@@ -40,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from remove_bg import checkerboard_preview, load_bgra, remove_bg  # noqa: E402
 from vectorize import build_palette, extract_lines, snap_to_palette, trace_layers, upscale_factor  # noqa: E402
 
-ORDER = ["tail", "hair_l", "hair_r", "leg_l", "leg_r", "arm_l_lower", "arm_r_lower", "arm_l_upper", "arm_r_upper", "torso", "head"]
+ORDER = ["tail", "hair_l", "hair_r", "arm_l_lower", "arm_r_lower", "arm_l_upper", "arm_r_upper", "torso", "leg_l", "leg_r", "head"]
 
 
 # ---------------------------------------------------------------- detection
@@ -161,6 +163,11 @@ def torso_joints(m: np.ndarray, r_arm: dict) -> dict:
         for side, (a, b) in zip("lr", runs):
             wd = b - a
             j[f"hip_{side}"] = [float((a + b) / 2), float(y1 - wd / 2)]
+            # hem: walk up the stub's centre column until the row gets much wider than the stub
+            y = yb
+            while y > y0 and m[y, max(0, a - 2) : b + 2].all() and (np.diff(np.r_[0, m[y].astype(np.int8), 0]) != 0).sum() >= 4:
+                y -= 1
+            j[f"hem_{side}"] = float(y)
     else:
         j["hip_l"] = [x0 + 0.3 * (x1 - x0), float(y1 - 0.05 * h)]
         j["hip_r"] = [x0 + 0.7 * (x1 - x0), float(y1 - 0.05 * h)]
@@ -203,6 +210,10 @@ def main() -> None:
     ap.add_argument("--bg", choices=["auto", "ai"], default="auto")
     ap.add_argument("--tol", type=float, default=12.0)
     ap.add_argument("--eyes", help="blink eyes in SHEET pixels: cx,cy,rx,ry;cx,cy,rx,ry (read them off the sheet)")
+    ap.add_argument("--arm-span", type=float, default=2.6, help="fingertip-to-fingertip span in torso widths (chibi ~2.4-2.8, 0 = keep the drawn length)")
+    ap.add_argument("--hair-angle", type=float, default=26.0, help="turn hair pieces inward by this many degrees")
+    ap.add_argument("--hair-tuck", type=float, default=0.2, help="how far the hair's inner edge goes behind the head (share of head width)")
+    ap.add_argument("--hair-y", type=float, default=0.7, help="height of the hair's attachment on the head (share of head height)")
     ap.add_argument("--colors", type=int, default=48)
     ap.add_argument("--no-svg", action="store_true", help="PNG layers only (fast preview)")
     a = ap.parse_args()
@@ -234,6 +245,7 @@ def main() -> None:
 
     known = set(ORDER)
     P = {l: m for l, m in zip(labels, masks) if l in known}
+    IMG = {k: cut for k in P}  # per-part source image (a part may be rotated or trimmed below)
     need = {"head", "torso"}
     if not need <= P.keys():
         raise SystemExit(f"need at least a head and a torso; labels: {labels}. Fix {out / 'labels.json'} and rerun with --labels")
@@ -253,7 +265,8 @@ def main() -> None:
     head_bottom = np.array([ys_b.mean() if len(ys_b) else (hb[0] + hb[2]) / 2, hb[3] - 1], np.float32)
     off["head"] = np.array(T["collar"], np.float32) + [0, 0.02 * (hb[3] - hb[1])] - head_bottom
     piv["head"] = (np.array(T["collar"], np.float32)).tolist()
-    # hair: the flat inner edge goes behind the head, at about half the head's height
+    # hair: the flat inner edge tucks well behind the hood, low on its side, and the piece is turned
+    # inward (rest angle) so it hangs down beside the body instead of flaring out
     for s in "lr":
         k = f"hair_{s}"
         if k not in P:
@@ -263,33 +276,75 @@ def main() -> None:
         edge_x = x1 - 1 if s == "l" else x0
         ys = np.nonzero(m[:, edge_x])[0]
         anchor = np.array([edge_x, ys.min() + 0.35 * (ys.max() - ys.min()) if len(ys) else (y0 + y1) / 2], np.float32)
+        ang = -a.hair_angle if s == "l" else a.hair_angle  # CSS sense (+ = clockwise): left piece turns its tip inward = counter-clockwise
+        if ang:
+            R = cv2.getRotationMatrix2D((float(anchor[0]), float(anchor[1])), -ang, 1.0)
+            IMG[k] = cv2.warpAffine(np.where(m[..., None], cut, 0).astype(np.uint8), R, (W, H), flags=cv2.INTER_LINEAR)
+            P[k] = IMG[k][..., 3] > 127
         hx0, hy0, hx1, hy1 = (np.array(hb, np.float32) + np.r_[off["head"], off["head"]]).tolist()
-        target = np.array([hx0 + 0.12 * (hx1 - hx0) if s == "l" else hx1 - 0.12 * (hx1 - hx0), hy0 + 0.6 * (hy1 - hy0)], np.float32)
+        tuck = a.hair_tuck * (hx1 - hx0)
+        target = np.array([hx0 + tuck if s == "l" else hx1 - tuck, hy0 + a.hair_y * (hy1 - hy0)], np.float32)
         off[k] = target - anchor
         piv[k] = target.tolist()
-    # arms: upper arm's inner cap on the torso's shoulder, forearm's inner cap on the upper arm's outer cap
+    # arms: upper arm's inner cap on the torso's shoulder, forearm's inner cap on the upper arm's outer cap.
+    # Image models often draw the arm pieces too long; --arm-span sets the fingertip span in torso widths.
+    # The pieces then slide under their parent (upper arm under the torso, forearm under the upper arm) and
+    # everything past the joint circle is trimmed, so nothing pokes out when the joint turns.
+    torso_w = float(bbox(P["torso"])[2] - bbox(P["torso"])[0])
+
+    def trim(k: str, c: np.ndarray, r: float, axis: np.ndarray) -> None:
+        """Keep the part beyond the joint plus a disc of radius r around it (c in sheet coords)."""
+        ys, xs = np.nonzero(P[k])
+        proj = (xs - c[0]) * axis[0] + (ys - c[1]) * axis[1]
+        disc = (xs - c[0]) ** 2 + (ys - c[1]) ** 2 <= r * r
+        drop = (proj < 0) & ~disc
+        m = P[k].copy()
+        m[ys[drop], xs[drop]] = False
+        P[k] = m
+
+    geo = {}
     for s in "lr":
         up, lo = f"arm_{s}_upper", f"arm_{s}_lower"
         inner, outer = ("r", "l") if s == "l" else ("l", "r")
-        if up in P:
-            c_in, _ = cap_end(P[up], inner)
-            sh = np.array(T[f"shoulder_{s}"], np.float32)
-            off[up] = sh - c_in
-            piv[up] = sh.tolist()
-            c_out, _ = cap_end(P[up], outer)
-            elbow = c_out + off[up]
-            if lo in P:
-                c_lo, _ = cap_end(P[lo], inner)
-                off[lo] = elbow - c_lo
-                piv[lo] = elbow.tolist()
-    # legs: top cap on the thigh stub
+        if up in P and lo in P:
+            ci, ru = cap_end(P[up], inner)
+            co, _ = cap_end(P[up], outer)
+            li, rl = cap_end(P[lo], inner)
+            tip = float(bbox(P[lo])[0] if s == "l" else bbox(P[lo])[2])
+            geo[s] = (ci, co, ru, li, rl, abs(tip - li[0]))
+    f = 1.0
+    if a.arm_span and len(geo) == 2:
+        cur = sum(abs(g[1][0] - g[0][0]) + g[5] for g in geo.values()) + torso_w
+        f = min(1.0, max(0.4, (a.arm_span * torso_w - torso_w) / max(1.0, cur - torso_w)))
+    for s, (ci, co, ru, li, rl, Ll) in geo.items():
+        up, lo = f"arm_{s}_upper", f"arm_{s}_lower"
+        axis = (co - ci) / (np.linalg.norm(co - ci) or 1.0)
+        Lu = float(np.linalg.norm(co - ci))
+        a_up = ci + axis * (1 - f) * Lu  # this point of the upper arm goes on the shoulder
+        trim(up, a_up, ru, axis)
+        sh = np.array(T[f"shoulder_{s}"], np.float32)
+        off[up] = sh - a_up
+        piv[up] = sh.tolist()
+        elbow = co + off[up]
+        a_lo = li + axis * (1 - f) * 0.55 * Ll  # shorten the forearm sleeve, keep the hand
+        trim(lo, a_lo, rl, axis)
+        off[lo] = elbow - a_lo
+        piv[lo] = elbow.tolist()
+    # legs: top cap on the thigh stub. Legs are drawn over the torso, starting just under the shorts' hem,
+    # so the torso's own thigh stubs (and their outline) are covered and the hem stays on top
     for s in "lr":
         k = f"leg_{s}"
         if k in P:
-            c_top, _ = cap_end(P[k], "t")
+            c_top, r_top = cap_end(P[k], "t")
             hip = np.array(T[f"hip_{s}"], np.float32)
             off[k] = hip - c_top
             piv[k] = hip.tolist()
+            hem = T.get(f"hem_{s}")
+            if hem is not None:
+                cut_y = int(hem - off[k][1]) + 2  # in sheet coords of the leg
+                m = P[k].copy()
+                m[: max(0, cut_y)] = False
+                P[k] = m
     if "tail" in P:
         base = tail_base(P["tail"])
         target = np.array(T["hip_c"], np.float32) + [0.0, -0.04 * (bbox(P["torso"])[3] - bbox(P["torso"])[1])]
@@ -326,7 +381,7 @@ def main() -> None:
     comp = np.zeros((ch, cw, 4), np.uint8)
     layers = {}
     for k in names:
-        lay, mk = place(cut, P[k], k)
+        lay, mk = place(IMG[k], P[k], k)
         layers[k] = (lay, mk)
         comp[mk] = lay[mk]
         cv2.imwrite(str(out / f"{k}.png"), lay)

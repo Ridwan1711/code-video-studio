@@ -54,11 +54,21 @@ Look at `parts_numbered.png` (labels) and `assembled_pivots.png` (the put-togeth
 A wrong label: edit `labels.json` (labels: head, torso, hair_l, hair_r, arm_l_upper, arm_l_lower,
 arm_r_upper, arm_r_lower, leg_l, leg_r, tail, ignore) and rerun with `--labels <out>/labels.json`.
 
-How it joins the parts: the head's lowest point sits on the torso's collar; the hair's flat inner edge
-goes behind the head at 60 % of its height; each upper arm's inner rounded end is centred on the torso's
-shoulder cap, each forearm's inner end on the upper arm's outer end, each leg's top end on a thigh stub;
+How it joins the parts: the head's lowest point sits on the torso's collar; each hair piece is turned
+inward (`--hair-angle`, default 26°) so it hangs beside the body, and its flat inner edge is tucked
+behind the hood (`--hair-tuck` 0.2 of head width, `--hair-y` 0.7 of head height); each upper arm's inner
+rounded end is centred on the torso's shoulder cap, each forearm's inner end on the upper arm's outer end;
+each leg's top end on a thigh stub, drawn over the torso's own stubs but cut just under the shorts' hem;
 the tail's thinner end goes behind the hips. Because the rounded ends share a centre with the pivot, a
-rotation never opens a gap. Layers back to front: tail, hair, legs, forearms, upper arms, torso, head.
+rotation never opens a gap.
+
+Image models tend to draw the arm pieces too long. `--arm-span` (default 2.6, fingertip span in torso
+widths; chibi 2.4-2.8, `0` keeps the drawn length) shortens them: each piece slides under its parent and
+whatever would poke out past the joint is trimmed.
+
+Layers back to front: tail, hair, forearms, upper arms, torso, legs, head. Compare `assembled_pivots.png`
+with the character's own T-pose art: hair flaring out → raise `--hair-angle`; arms too long → lower
+`--arm-span`.
 
 ## 3. Animate
 
@@ -69,13 +79,13 @@ Idle: breathing torso, head tilt, hair and tail sway, small arm swing, blink. Ge
 // wave with the image-right arm, from frame 40
 const k = interpolate(frame, [40, 52], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 <VectorRig rig={rig} base="rig_neko" t={frame} overrides={k > 0 ? {
-  arm_r_upper: `rotate(${-38 * k}deg)`,
-  arm_r_lower: `rotate(${(-40 + 15 * Math.sin(frame / 3.2)) * k}deg)`,
+  arm_r_upper: `rotate(${-42 * k}deg)`,
+  arm_r_lower: `rotate(${(-22 + 14 * Math.sin(frame / 3.2)) * k}deg)`,
 } : {}} />
 ```
 
-Negative rotation lifts an image-right arm, positive lifts an image-left arm. Keep the forearm from
-crossing the head: the head is the top layer.
+Negative rotation lifts an image-right arm, positive lifts an image-left arm. Keep the hand beside the
+face, not over it: the head is the top layer, so a forearm raised too steeply disappears behind it.
 
 ## Limits
 
