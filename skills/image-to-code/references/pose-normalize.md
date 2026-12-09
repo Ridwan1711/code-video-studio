@@ -26,7 +26,7 @@ scene can turn the character around by swapping the two rigs.
 Plain ControlNet OpenPose (SD 1.5 / SDXL + IP-Adapter) also works with the `--openpose` skeleton from
 `pose_guide.py`, but it keeps the identity worse than a multi-image edit model: outfits and faces drift.
 A newer or stronger multi-image editor can replace Qwen at any time: the prompts and the guide are model
-agnostic (`--backend manual` writes them out).
+agnostic (the free web mode writes them out for any chat app).
 
 ## Step 1, the guide (`pose_guide.py`)
 
@@ -51,6 +51,18 @@ gesture a lot with raised arms, or for a game sprite.
   outline"), and what was hidden in the source ("white sneakers", "the tail is striped").
 - Every result is cut out with `remove_bg.py --mode auto` (`--bg ai` for soft-shaded art).
 
+### Free web mode (no API key)
+
+`--backend auto` (default) uses fal only when `FAL_KEY` is set. Otherwise it writes
+`<name>_<pose>_WEB_PROMPT.md`: which files to upload in which order, the prompt (with an extra line telling
+the chat app that the gray mannequin is only a pose reference), what to check, and where to save the
+result. Chat apps with image editing and a free daily quota: ChatGPT, Gemini, Qwen Chat, and others. The
+user saves `<name>_<pose>_front.png` (+ `_back.png`, made from the saved front) and the agent runs the same
+command with `--finish`, which cuts the results out exactly like the paid path. Results may come back at
+another size (e.g. 1024x1536): `auto_rig.py` maps the guide by the figure, not the canvas, so that is fine.
+
+### Paid mode (PAID API KEY)
+
 Cost and privacy: `--backend fal` sends the image to fal.ai and costs about $0.035 per megapixel (one
 1024x1024 view ~ $0.04, front + back ~ $0.08; check fal's page for the current price). Ask the user
 before the first paid run, and only send images they own. `--backend comfyui` keeps everything local.
@@ -70,10 +82,12 @@ optionally the Lightning 4-step LoRA and the two AnyPose LoRAs at 0.7), then "Sa
 
 ## Step 3, auto-rig (`auto_rig.py`)
 
-1. Map the guide joints onto the cut-out's bbox (x and y scaled separately).
+1. Map the guide joints onto the cut-out: vertically by the figure's height, horizontally by the torso's
+   centre and width (measured on mid-torso rows), so a tail, backpack or cape does not shift them.
 2. Neck = the narrowest row between the head centre and the shoulders.
-3. Each arm: the hand = the farthest pixels along the shoulder-to-hand direction; then cross-sections
-   perpendicular to the arm give centre points, a line fit through them is the arm axis (the shoulder and
+3. Each arm is traced from mid upper arm outwards: cross-sections perpendicular to the arm, each taking
+   the run nearest the previous centre, until the limb ends or runs into something much wider (a tail or
+   prop touching the hand). The last section is the hand tip. A line fit through the section centres is the arm axis (the shoulder and
    hand are moved onto it) and the half widths give the arm and hand radius. Elbow at 45 %, wrist at 80 %.
 4. Parts: `body` (everything below the neck, breathes; reaches a band under the chin), `head` (tilts on the
    neck), `arm_X_upper` (capsule shoulder-elbow, swings on the shoulder), `arm_X_lower` (forearm + hand,

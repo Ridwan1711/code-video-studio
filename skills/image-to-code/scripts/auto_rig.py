@@ -9,8 +9,8 @@
 Why A/T-pose: with the arms held away from the body every limb has its own pixels, so the cut lines are
 straight and can be computed. A random pose (arms crossed, hand on hip) needs hand-drawn polygons.
 
-Joints: the guide mannequin's joints (pose_guide.py / repose.py) are mapped onto the cut-out's bounding box,
-then snapped to the silhouette: the neck goes to the narrowest row under the head, each hand to the
+Joints: the guide mannequin's joints (pose_guide.py / repose.py) are mapped onto the cut-out (height from
+head to soles, centre and width from the torso, so a tail or backpack does not shift them), then snapped to the silhouette: the neck goes to the narrowest row under the head, each hand to the
 farthest pixel along its arm, the arm thickness comes from a distance transform. `--detect rtmlib` uses
 an RTMPose body model instead where it finds the figure (optional, `pip install rtmlib`, downloads ~100 MB
 of ONNX models on first use, so ask the user first). `--joints` takes a JSON {name: [x, y]} that overrides
@@ -58,12 +58,45 @@ def bbox(mask: np.ndarray) -> list[int]:
     return [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
 
 
-def map_guide(meta: dict, box: list[int]) -> dict:
-    """Map guide joints from the mannequin's bbox onto the cut-out's bbox (separate x and y scale)."""
+def _torso_run(mask: np.ndarray, y: int, cx: float) -> tuple[float, float] | None:
+    """The run of figure pixels on row y that contains (or is nearest to) column cx: (left, right)."""
+    row = mask[min(max(y, 0), mask.shape[0] - 1)].astype(np.int8)
+    edges = np.flatnonzero(np.diff(np.r_[0, row, 0]))
+    runs = list(zip(edges[::2], edges[1::2]))
+    if not runs:
+        return None
+    a, b = min(runs, key=lambda r: 0 if r[0] <= cx < r[1] else min(abs(r[0] - cx), abs(r[1] - cx)))
+    return float(a), float(b)
+
+
+def map_guide(meta: dict, mask: np.ndarray) -> dict:
+    """Map guide joints onto the cut-out. Vertically by the figure's height (head top to soles), horizontally
+    by the torso (centre and width measured on mid-torso rows), not by the bbox: a tail, a backpack, a cape
+    or a long sleeve widens the bbox and would pull every joint off the body."""
     gx0, gy0, gx1, gy1 = meta["bbox"]
-    x0, y0, x1, y1 = box
-    sx, sy = (x1 - x0) / max(1, gx1 - gx0), (y1 - y0) / max(1, gy1 - gy0)
-    return {k: [x0 + (v[0] - gx0) * sx, y0 + (v[1] - gy0) * sy] for k, v in meta["joints"].items()}
+    x0, y0, x1, y1 = bbox(mask)
+    sy = (y1 - y0) / max(1, gy1 - gy0)
+    gj = meta["joints"]
+    gmask = cv2.cvtColor(draw_mannequin(meta["pose"], meta["heads"], tuple(meta["size"]), meta.get("view", "front"))[0], cv2.COLOR_BGR2GRAY) < 200
+    g_cx = (gj["shoulder_l"][0] + gj["shoulder_r"][0]) / 2
+    rows_g, rows_m = [], []
+    for k in (0.35, 0.5, 0.65):  # mid-torso rows, below the armpits, above the hips
+        gy = gj["neck"][1] + k * (gj["hip_l"][1] - gj["neck"][1])
+        my = y0 + (gy - gy0) * sy
+        rg = _torso_run(gmask, int(gy), g_cx)
+        rm = _torso_run(mask, int(my), (x0 + x1) / 2)
+        if rg and rm:
+            rows_g.append(rg)
+            rows_m.append(rm)
+    if rows_m:
+        gw = float(np.median([b - a for a, b in rows_g]))
+        mw = float(np.median([b - a for a, b in rows_m]))
+        m_cx = float(np.median([(a + b) / 2 for a, b in rows_m]))
+        sx = mw / max(1.0, gw)
+        sx = min(max(sx, 0.6 * sy), 1.6 * sy)  # a backpack seen from behind may widen the torso a bit, not 2x
+    else:  # fall back to the bbox
+        sx, m_cx = (x1 - x0) / max(1, gx1 - gx0), (x0 + x1) / 2
+    return {k: [m_cx + (v[0] - g_cx) * sx, y0 + (v[1] - gy0) * sy] for k, v in gj.items()}
 
 
 def detect_rtmlib(bgr: np.ndarray) -> dict | None:
@@ -89,6 +122,47 @@ def detect_rtmlib(bgr: np.ndarray) -> dict | None:
     return out
 
 
+def trace_limb(mask: np.ndarray, start: np.ndarray, d: np.ndarray, L: float) -> tuple[list, list]:
+    """Follow a limb from `start` along `d` (unit), up to 1.8 L. Returns cross-section centres and half widths."""
+    h, w = mask.shape
+    step = max(2.0, 0.025 * L)
+    c = np.array(start, np.float32) + 0.4 * L * d  # start mid upper arm: at the shoulder the arm merges with the torso
+    dcur = np.array(d, np.float32)
+    cen, half = [], []
+    travelled = 0.4 * L
+    while travelled < 1.8 * L:
+        p = c + step * dcur
+        nrm = np.array([-dcur[1], dcur[0]], np.float32)
+        reach = 0.25 * L if not half else max(3 * step, 1.6 * half[-1] + step)
+        offs = np.arange(-reach, reach + 1, 1.0, dtype=np.float32)
+        q = (p[None, :] + offs[:, None] * nrm[None, :]).round().astype(int)
+        ok = (q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)
+        inside = np.zeros(len(offs), bool)
+        inside[ok] = mask[q[ok, 1], q[ok, 0]]
+        if not inside.any():
+            break
+        edges = np.flatnonzero(np.diff(np.r_[0, inside.astype(np.int8), 0]))
+        runs = list(zip(edges[::2], edges[1::2]))
+        mid0 = len(offs) // 2
+        r0, r1 = min(runs, key=lambda r: 0 if r[0] <= mid0 < r[1] else min(abs(r[0] - mid0), abs(r[1] - mid0)))
+        if not (r0 <= mid0 < r1) and min(abs(r0 - mid0), abs(r1 - mid0)) > max(2.0, 0.5 * (half[-1] if half else step)):
+            break  # the limb ended here; the nearest pixels belong to something else
+        hw = (r1 - r0) / 2
+        if len(half) >= 4 and hw > 2.4 * float(np.median(half)):
+            break  # ran into something wider (a tail or a prop touching the hand)
+        nc = p + nrm * (offs[r0] + offs[r1 - 1]) / 2
+        if cen:
+            nd = nc - cen[-1]
+            nd /= np.linalg.norm(nd) or 1.0
+            dcur = 0.75 * dcur + 0.25 * nd
+            dcur /= np.linalg.norm(dcur) or 1.0
+        cen.append(nc)
+        half.append(hw)
+        c = nc
+        travelled += step
+    return cen, half
+
+
 def refine(j: dict, mask: np.ndarray, pose: str, unit: float) -> tuple[dict, dict]:
     """Snap mapped joints to the silhouette. Returns joints and limb radii (px)."""
     h, w = mask.shape
@@ -106,48 +180,29 @@ def refine(j: dict, mask: np.ndarray, pose: str, unit: float) -> tuple[dict, dic
         ny = lo + int(np.argmin(widths[1:-1])) + 1 if len(widths) > 2 else lo
         j["neck"] = [cx, float(ny)]
     radii = {}
-    ys, xs = np.nonzero(mask)
-    pts = np.stack([xs, ys], 1).astype(np.float32)
     for s in SIDES:
         sh = np.array(j[f"shoulder_{s}"], np.float32)
         tip0 = np.array(j[f"hand_{s}"], np.float32)
         d = tip0 - sh
         L = float(np.linalg.norm(d)) or 1.0
         d /= L
-        rel = pts - sh
-        t = rel @ d
-        perp = np.abs(rel[:, 0] * d[1] - rel[:, 1] * d[0])
-        sel = (t > 0.5 * L) & (t < 1.6 * L) & (perp < 0.3 * L)
-        if sel.any():
-            cand = pts[sel]
-            tt = t[sel]
-            far = tt >= np.percentile(tt, 99.5)
-            tip = cand[far].mean(axis=0)  # the hand's far end (mean of the farthest pixels: no single stray pixel)
+        # walk down the arm from the shoulder: cross-sections perpendicular to the arm, each one taking the run
+        # of pixels nearest the previous centre. Following the limb (not "the farthest pixel") keeps a tail, a
+        # bag strap or a sword next to the hand from being taken for the hand.
+        cen_l, half_l = trace_limb(mask, sh, d, L)
+        if len(cen_l) >= 4:
+            last = cen_l[-1]
+            dir_end = cen_l[-1] - cen_l[max(0, len(cen_l) - 4)]
+            dir_end = dir_end / (np.linalg.norm(dir_end) or 1.0)
+            tip = last + dir_end * half_l[-1] * 0.8  # round finger end beyond the last section
         else:
             tip = tip0
-        # arm axis: centres of cross-sections perpendicular to shoulder->hand, fitted with a line (the model
-        # rarely puts the arm exactly where the guide had it, and an off-centre axis makes a capsule miss pixels)
         v = tip - sh
         Lr = float(np.linalg.norm(v)) or 1.0
         v /= Lr
-        nrm = np.array([-v[1], v[0]], np.float32)
-        offs = np.arange(-0.45 * Lr, 0.45 * Lr, 1.0, dtype=np.float32)
-        cen, half, ks = [], [], []
-        for k in np.linspace(0.35, 0.95, 16):
-            p = sh + k * Lr * v
-            q = (p[None, :] + offs[:, None] * nrm[None, :]).round().astype(int)
-            ok = (q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)
-            inside = np.zeros(len(offs), bool)
-            inside[ok] = mask[q[ok, 1], q[ok, 0]]
-            if not inside.any():
-                continue
-            edges = np.flatnonzero(np.diff(np.r_[0, inside.astype(np.int8), 0]))
-            runs = list(zip(edges[::2], edges[1::2]))  # [start, end) in offs index
-            mid0 = len(offs) // 2
-            r0, r1 = min(runs, key=lambda r: 0 if r[0] <= mid0 < r[1] else min(abs(r[0] - mid0), abs(r[1] - mid0)))
-            cen.append(p + nrm * (offs[r0] + offs[r1 - 1]) / 2)
-            half.append((r1 - r0) / 2)
-            ks.append(k)
+        cen = list(cen_l)
+        half = list(half_l)
+        ks = [float((c - sh) @ v) / Lr for c in cen_l]
         if len(cen) >= 4:
             cen, half, ks = np.array(cen), np.array(half), np.array(ks)
             arm_sel = ks < 0.75
@@ -291,7 +346,7 @@ def main() -> None:
         _, meta = draw_mannequin(a.pose, a.heads, (w - w % 16 or w, h - h % 16 or h), a.view or "front")
     pose, view = meta["pose"], a.view or meta.get("view", "front")
     box = bbox(mask)
-    j = map_guide(meta, box)
+    j = map_guide(meta, mask)
     unit = meta["unit"] * (box[3] - box[1]) / max(1, meta["bbox"][3] - meta["bbox"][1])
     if a.detect == "rtmlib":
         det = detect_rtmlib(np.ascontiguousarray(bgra[..., :3]))

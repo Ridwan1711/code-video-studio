@@ -57,6 +57,11 @@ Depth, tuning, seam rules and limits: [references/pipeline.md](./references/pipe
 
 ## 3. Any pose to A-pose / T-pose, then auto-rig
 
+> **The automatic re-pose needs a PAID API key** (`FAL_KEY`, fal.ai, about $0.04 per view). Without it the
+> skill switches to the **free web mode**: `repose.py` writes a ready-to-paste prompt and an upload list,
+> the user generates the image in ChatGPT, Gemini, Qwen Chat or another chat app on its free daily quota,
+> saves it, and `--finish` continues. Never ask for a key or pay without the user's OK.
+
 A character in a random pose (arms crossed, holding something) needs hand-drawn part polygons. Re-posed
 into an A-pose or T-pose, every limb has its own pixels and the rig is computed.
 
@@ -64,6 +69,9 @@ into an A-pose or T-pose, every limb has its own pixels and the rig is computed.
 S=.agents/skills/image-to-code/scripts
 # 1. re-pose (front, plus back when the back has details); --heads = height in head heights (chibi 2-3, adult 7-8)
 python -I $S/repose.py char.png --out-dir out --name fox --pose a --heads 3 --back "small backpack, fox tail"
+#    no FAL_KEY -> free web mode: hand out/fox_a_WEB_PROMPT.md to the user (translate the steps into their
+#    language, keep the prompt in English), wait until they saved out/fox_a_front.png (+ _back.png), then:
+python -I $S/repose.py char.png --out-dir out --name fox --pose a --heads 3 --back "small backpack, fox tail" --finish
 # 2. auto-rig each view (check out/fox_front_parts_joints.png), then build the vector parts
 python -I $S/auto_rig.py out/fox_a_front_nobg.png --guide out/guide_a_front.json --out out/fox_front_parts.json \
   --eyes "cx,cy,rx,ry;cx,cy,rx,ry" --build projects/<slug>/public/rig_fox_front
@@ -74,7 +82,7 @@ python -I $S/auto_rig.py out/fox_a_back_nobg.png --guide out/guide_a_back.json -
 | Step | Script | What it does |
 | :-- | :-- | :-- |
 | Pose guide | `scripts/pose_guide.py` | Gray mannequin in the target pose with the character's proportions (front with face marks, back with a hairline), joints JSON, optional OpenPose skeleton for ControlNet. |
-| Re-pose | `scripts/repose.py` | Sends [character, mannequin] to an image-edit model: Qwen-Image-Edit-2511 + AnyPose LoRA (Apache-2.0). Back view = turn-around of the new front. Cuts every result out. Backends: `fal` (`FAL_KEY`, paid), `comfyui` (local GPU, your API workflow with placeholders), `manual` (guides + prompts only). |
+| Re-pose | `scripts/repose.py` | Sends [character, mannequin] to an image-edit model: Qwen-Image-Edit-2511 + AnyPose LoRA (Apache-2.0). Back view = turn-around of the new front. Cuts every result out. Backends: `auto` (default: fal when `FAL_KEY` is set, else web), `web` (**free**: prompt + upload list for a chat app, then `--finish`), `fal` (**PAID API KEY**), `comfyui` (local GPU, your API workflow with placeholders). |
 | Auto-rig | `scripts/auto_rig.py` | Snaps the guide joints to the silhouette (neck, arm axis, hand tip, limb radius) and writes a `split_parts.py` spec: body, head, upper arm and forearm per side, with pivots, parents and idle motions. `--build` runs `split_parts.py`. |
 
 Gestures (wave, point) go through `VectorRig` `overrides` on `arm_r_upper` / `arm_r_lower`. Details,
@@ -88,8 +96,9 @@ ComfyUI placeholders, how joints are found, animation recipes and limits:
 - `--bg ai` needs `rembg` and a one-time model download (~170 MB model, ~250-300 MB with dependencies).
   Do not install it without the user's OK.
 - For rigs, render stills at the motion peaks and look at the seams up close before rendering the video.
-- `repose.py --backend fal` uploads the image to fal.ai and costs money (about $0.04 per 1024x1024 view at
-  the time of writing). Ask the user before the first paid run; `--backend manual` costs nothing.
+- `repose.py` with `FAL_KEY` set uploads the image to fal.ai and costs money (about $0.04 per 1024x1024 view
+  at the time of writing). Ask the user before the first paid run. No key: give them the free web-mode
+  prompt instead of asking them to buy one; the web mode uploads nothing itself.
 - Compare the re-posed character with the source (face, outfit, colours, accessories) before rigging. A
   wrong detail: add `--extra "what it should look like"` or try another `--seed`.
 - Only convert images the user owns or may use (their own AI generations, their logos). Do not trace

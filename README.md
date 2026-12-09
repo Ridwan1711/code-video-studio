@@ -24,7 +24,7 @@ These are the **agent skills** behind our channels: stickman stories, pixel-art 
 | [`mechanism-explainer`](skills/mechanism-explainer) | "How does X work" in x-ray slow motion: a 3D toon machine, one camera that dives inside, a slow-mo HUD, sound words, speed-ramp finale. Procedural, no 3D files | 9:16 |
 | [`8bit-education`](skills/8bit-education) | Pixel-art science micro-simulations: razor-sharp integer pixel grid, chiptune music, 8-bit SFX, seamless 30 s loops | 9:16 |
 | [`farmer-wawan`](skills/farmer-wawan) | A full series template: a host character (pure-SVG puppet), microscope zoom levels, kid-friendly plant science | 9:16 |
-| [`image-to-code`](skills/image-to-code) | Attach an image, get code: background removed (OpenCV, no download), a clean two-layer SVG (palette fills + crisp line art, via VTracer), and an animated rig (head tilt, ear twitch, tail swing, waving arm, breathing, blink) played by a React component. **New:** re-pose any character into an A-pose or T-pose (front + back for backpacks and tails, Qwen-Image-Edit-2511 + AnyPose) and auto-rig it | any |
+| [`image-to-code`](skills/image-to-code) | Attach an image, get code: background removed (OpenCV, no download), a clean two-layer SVG (palette fills + crisp line art, via VTracer), and an animated rig (head tilt, ear twitch, tail swing, waving arm, breathing, blink) played by a React component. **New:** re-pose any character into an A-pose or T-pose (front + back for backpacks and tails) and auto-rig it: automatic with a paid fal.ai key (Qwen-Image-Edit-2511 + AnyPose), or free via a ready-made prompt for ChatGPT / Gemini | any |
 | [`kids-story`](skills/kids-story) | Original kids' fairy tales and sing-along songs: cute critters, bouncing-ball lyrics, melody-to-song scripts, a kid-safety gate | 9:16 and 16:9 |
 | [`data-explainer`](skills/data-explainer) | Data stories from a validated `data.json` (every number with source, URL and date): bars, lines, donuts, maps, count-ups cued to the voice | 9:16 and 16:9 |
 | [`podcast-to-video`](skills/podcast-to-video) | A recorded conversation into a video: transcribe, diarize, word timeline, talking heads with auto cuts, captions, a clip finder | 9:16 |
@@ -46,7 +46,7 @@ Or copy the folders you want from `skills/` into your project's `.agents/skills/
 The skills' commands assume `.agents/skills/<name>/`.
 
 **Requirements:** Node.js 18+, Python 3.10+, FFmpeg, `pip install edge-tts numpy`.
-`image-to-code` also needs `pip install opencv-python vtracer`; its A/T-pose step uses [fal.ai](https://fal.ai) (`FAL_KEY`, paid per image) or your own ComfyUI.
+`image-to-code` also needs `pip install opencv-python vtracer`; its automatic A/T-pose step needs a **paid** [fal.ai](https://fal.ai) key (`FAL_KEY`) or your own ComfyUI; without a key it gives you a ready-made prompt to run free in ChatGPT, Gemini or another chat app.
 Remotion downloads its own headless Chrome on the first render.
 
 **Voice:** edge-tts works out of the box for free. For the natural voices in our videos we use
@@ -102,7 +102,8 @@ Kumpulan skill untuk agent AI supaya bisa bikin video animasi **full kode**: nas
 animasi React/Remotion, caption karaoke, SFX dan musik, sampai file MP4. Ada juga `image-to-code`:
 lampirkan gambar karakter, latarnya dihapus, diubah jadi SVG vektor, lalu bisa digerakkan. Karakter dengan
 pose acak bisa diubah dulu ke A-pose atau T-pose (tampak depan, plus belakang kalau ada ransel atau ekor),
-lalu di-rig otomatis. Pasang dengan
+lalu di-rig otomatis. Mode otomatisnya butuh API key berbayar (fal.ai); tanpa key, agent kasih prompt siap
+tempel untuk dipakai gratis di ChatGPT, Gemini, atau platform lain. Pasang dengan
 `npx skills add Ridwan1711/code-video-studio`, lalu minta agent kamu bikin video pakai skill-nya.
 Cara kerjanya dibahas lengkap di seri **Code to Video**.
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Re-pose a character from any pose into a clean A-pose or T-pose (front view, optional back view).
 
-  python repose.py char.png --out-dir out --name fox --pose t --heads 3                 # fal.ai (FAL_KEY)
   python repose.py char.png --out-dir out --name fox --pose a --heads 3 --back "backpack, fox tail"
+  python repose.py char.png --out-dir out --name fox --finish        # after the user saved web results
   python repose.py char.png --out-dir out --name fox --backend comfyui --workflow qwen_edit_api.json
-  python repose.py char.png --out-dir out --name fox --backend manual                   # prompts + guides only
+
+PAID API KEY: the automatic step uses fal.ai and needs FAL_KEY (paid per image). Without FAL_KEY the
+default backend is `web`: free, done by the user in a chat app (ChatGPT, Gemini, Qwen Chat, ...) with a
+ready-to-paste prompt, then `--finish` picks the results up. Nothing is uploaded and nothing is paid.
 
 Pipeline
   1. pose_guide.py draws a mannequin in the target pose with the character's proportions (--heads).
@@ -16,15 +19,16 @@ Pipeline
   4. remove_bg.py cuts every result out: <name>_<pose>_<view>_nobg.png (+ _preview.png). Feed those to
      auto_rig.py (parts.json from the pose) and split_parts.py (vector parts + rig.json).
 
-Backends
-  fal      fal.ai queue API, model fal-ai/qwen-image-edit-2511/lora. Needs FAL_KEY. Paid per megapixel
+Backends (default `auto`: fal when FAL_KEY is set, else web)
+  web      FREE. Writes <name>_<pose>_WEB_PROMPT.md: which files to upload, the prompt to paste into a
+           chat app with image generation (free daily quota), and where to save the result. The agent
+           hands it to the user, waits, then runs --finish.
+  fal      PAID API KEY. fal.ai queue API, model fal-ai/qwen-image-edit-2511/lora. Needs FAL_KEY. Paid per megapixel
            (about $0.035/MP at the time of writing, so ~$0.04 per 1024x1024 view): tell the user first.
   comfyui  your own ComfyUI (local GPU). Export your Qwen-Image-Edit workflow with "Save (API)" and put
            the placeholders "{{IMAGE_1}}", "{{IMAGE_2}}", "{{IMAGE_3}}" (LoadImage "image" inputs),
            "{{PROMPT}}" (prompt text) and "{{SEED}}" in it. The first SaveImage output is taken.
-  manual   writes the guides and prompt files only. Run them in any multi-image editor (Qwen Chat,
-           a ComfyUI you drive by hand, ...), save the result as <name>_<pose>_front.png, then
-           continue with remove_bg.py / auto_rig.py.
+  manual   same as web (kept as an alias).
 """
 from __future__ import annotations
 
@@ -230,7 +234,9 @@ def main() -> None:
     ap.add_argument("--style", help="short art-style note added to the prompt (\"flat cel-shaded chibi, thick brown outline\")")
     ap.add_argument("--extra", help="extra prompt text, e.g. what hidden parts look like (\"white sneakers\")")
     ap.add_argument("--size", default="1024x1024", help="output WxH")
-    ap.add_argument("--backend", choices=["fal", "comfyui", "manual"], default="fal")
+    ap.add_argument("--backend", choices=["auto", "web", "fal", "comfyui", "manual"], default="auto",
+                    help="auto = fal if FAL_KEY is set (PAID), else web (FREE, the user generates in a chat app)")
+    ap.add_argument("--finish", action="store_true", help="cut out the results the user saved (<name>_<pose>_front.png / _back.png)")
     ap.add_argument("--workflow", help="ComfyUI API-format workflow JSON with placeholders (see top)")
     ap.add_argument("--comfy-url", default="http://127.0.0.1:8188")
     ap.add_argument("--no-lora", action="store_true", help="fal: plain Qwen-Image-Edit-2511, no AnyPose LoRA")
@@ -266,36 +272,118 @@ def main() -> None:
         "back": [f"{name}_{a.pose}_front.png", f"guide_{a.pose}_back.png", f"{name}_input.png"],
     }, **texts}, indent=2), encoding="utf-8")
 
-    if a.backend == "manual":
-        print(json.dumps({"backend": "manual", "out_dir": str(out), "prompts": f"{name}_{a.pose}_prompts.json",
-                          "next": f"save the edit results as {name}_{a.pose}_front.png (and _back.png), then remove_bg.py + auto_rig.py"}))
+    backend = a.backend
+    if backend == "auto":
+        backend = "fal" if os.environ.get("FAL_KEY") else "web"
+    if backend == "manual":
+        backend = "web"
+
+    if a.finish:
+        results = {}
+        for v in views:
+            f = next((out / f"{name}_{a.pose}_{v}{ext}" for ext in (".png", ".jpg", ".jpeg", ".webp") if (out / f"{name}_{a.pose}_{v}{ext}").exists()), None)
+            if f is None:
+                raise SystemExit(f"missing {name}_{a.pose}_{v}.png in {out}: save the chat app's result there first")
+            results[v] = cv2.imread(str(f), cv2.IMREAD_COLOR)
+        write_results(results, out, name, a, {"backend": "web (finish)", "pose": a.pose, "heads": a.heads, "views": {}})
+        return
+    if backend == "web":
+        how = web_instructions(name, a.pose, out, texts, a.back is not None)
+        (out / f"{name}_{a.pose}_WEB_PROMPT.md").write_text(how, encoding="utf-8")
+        print(json.dumps({"backend": "web", "paid": False, "out_dir": str(out), "instructions": f"{name}_{a.pose}_WEB_PROMPT.md",
+                          "note": "FAL_KEY not set: free mode. Give the user the instructions file (upload list + prompt), "
+                                  f"wait until they saved {name}_{a.pose}_front.png" + (" and _back.png" if a.back is not None else "")
+                                  + " in the out dir, then rerun with --finish."}))
         return
     if a.backend == "comfyui" and not a.workflow:
         raise SystemExit("--backend comfyui needs --workflow <api.json>")
 
     def edit(images, prompt, loras):
-        if a.backend == "fal":
+        if backend == "fal":
             return run_fal(images, prompt, size, seed, loras, a.steps)
         return run_comfy(images, prompt, seed, Path(a.workflow), a.comfy_url.rstrip("/"))
 
-    report = {"backend": a.backend, "pose": a.pose, "heads": a.heads, "seed": seed, "views": {}}
+    report = {"backend": backend, "paid": backend == "fal", "pose": a.pose, "heads": a.heads, "seed": seed, "views": {}}
     t0 = time.time()
     front = edit([char, guides["front"]], texts["front"], [] if a.no_lora else ANYPOSE)
     results = {"front": front}
     if "back" in views:
         # the back is a turn-around of the new front, not a pose transfer: plain edit, no AnyPose
         results["back"] = edit([front, guides["back"], char], texts["back"], [])
+    report["seconds"] = round(time.time() - t0, 1)
+    write_results(results, out, name, a, report)
+
+
+def write_results(results: dict, out: Path, name: str, a, report: dict) -> None:
     for v, img in results.items():
         base = f"{name}_{a.pose}_{v}"
-        cv2.imwrite(str(out / f"{base}.png"), img)
+        if not (out / f"{base}.png").exists() or report.get("backend") != "web (finish)":
+            cv2.imwrite(str(out / f"{base}.png"), img)
         cut, info = remove_bg(cv2.cvtColor(img, cv2.COLOR_BGR2BGRA), a.bg)
         cv2.imwrite(str(out / f"{base}_nobg.png"), cut)
         cv2.imwrite(str(out / f"{base}_preview.png"), checkerboard_preview(cut))
         report["views"][v] = {"image": f"{base}.png", "cutout": f"{base}_nobg.png", "guide": f"guide_{a.pose}_{v}.json", "background": info}
-    report["seconds"] = round(time.time() - t0, 1)
     (out / f"{name}_{a.pose}_repose.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report))
 
+
+WEB_PREFIX = (
+    "Create one new image (square, 1:1). {images} The gray mannequin is ONLY a pose reference: do not draw "
+    "the mannequin, its gray colour, its outline or its face marks. "
+)
+
+
+def web_instructions(name: str, pose: str, out: Path, texts: dict, back: bool) -> str:
+    pose_name = "A-pose" if pose == "a" else "T-pose"
+    front_imgs = "Image 1 is my character. Image 2 is a gray mannequin showing the target pose."
+    p_front = WEB_PREFIX.format(images=front_imgs) + texts["front"]
+    md = [
+        f"# Re-pose `{name}` to an {pose_name} (free, in a chat app)",
+        "",
+        "No FAL_KEY is set, so this step runs for free in a chat app that generates images from uploaded pictures:",
+        "ChatGPT (chatgpt.com), Gemini (gemini.google.com), Qwen Chat (chat.qwen.ai) or another one. Free plans have",
+        "a daily image limit. Only upload characters you own or may use.",
+        "",
+        f"Files are in `{out}`.",
+        "",
+        "## 1. Front view",
+        "",
+        f"1. Open a new chat and upload, in this order: `{name}_input.png` (image 1), `guide_{pose}_front.png` (image 2).",
+        "2. Paste this prompt:",
+        "",
+        "```text",
+        p_front,
+        "```",
+        "",
+        "3. Check it: same face, hair, outfit, colours and accessories as the original, arms clearly apart from the body,",
+        "   full body on a white background. If not, ask the chat to fix the detail (“keep the original shoes”) or regenerate.",
+        f"4. Download the image and save it as `{out / f'{name}_{pose}_front.png'}`.",
+    ]
+    if back:
+        back_imgs = ("Image 1 is the front view of my character. Image 2 is a gray mannequin seen from the back "
+                     "showing the target pose. Image 3 is the original character.")
+        p_back = WEB_PREFIX.format(images=back_imgs) + texts["back"]
+        md += [
+            "",
+            "## 2. Back view",
+            "",
+            f"1. In a new chat, upload: `{name}_{pose}_front.png` (the image you just saved), `guide_{pose}_back.png`, `{name}_input.png`.",
+            "2. Paste this prompt:",
+            "",
+            "```text",
+            p_back,
+            "```",
+            "",
+            f"3. Check the back details (backpack, tail, hair), then save it as `{out / f'{name}_{pose}_back.png'}`.",
+        ]
+    md += [
+        "",
+        f"## {'3' if back else '2'}. Tell the agent you are done",
+        "",
+        "The agent then runs `repose.py ... --finish` (cut-out) and `auto_rig.py` (rig).",
+        "",
+    ]
+    return "\n".join(md)
 
 if __name__ == "__main__":
     sys.exit(main())
