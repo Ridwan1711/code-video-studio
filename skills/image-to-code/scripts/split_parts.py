@@ -20,7 +20,8 @@ The spec (coordinates in source pixels of the RGBA cut-out from remove_bg.py):
 Per part: mask = poly AND the cut-out alpha, minus the "cut" outline (default: poly) of each part in
 "subtract" (an entry may be {"name": "tail", "inset": 6} to keep a 6 px band of own pixels along the seam).
 "fill_under": the area of those (higher) parts that lies inside this part's poly is added to this part
-and repainted (OpenCV inpainting, snapped to the shared palette), so nothing shows through when the
+(an entry may be {"name": "arm_l_upper", "within": [[x,y],...]} to repaint only inside that outline, e.g.
+around a shoulder, so no ghost limb is painted into the body) and repainted (OpenCV inpainting, snapped to the shared palette), so nothing shows through when the
 upper part moves. All parts share one palette and one ink colour (no colour seams). Every part SVG has
 the full source canvas size, so in Remotion they stack 1:1 and rotate about their pivot.
 """
@@ -86,7 +87,10 @@ def main() -> None:
             own &= ~cut
         fill = np.zeros(shape, bool)
         for o in p.get("fill_under", []):
-            fill |= polys[o] & polys[name] & sil
+            if isinstance(o, str):
+                fill |= polys[o] & polys[name] & sil
+            else:  # {"name": "arm_l_upper", "within": [[x,y],...]}: repaint only near the joint
+                fill |= polys[o["name"]] & polys[name] & sil & poly_mask(shape, o["within"], s)
         fill &= ~own
         part_flat = flat.copy()
         if fill.any():

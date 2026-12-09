@@ -4,8 +4,10 @@ description: >-
   Turn an attached image (AI-generated character, sticker, mascot, logo, chibi card) into code for
   Remotion videos: remove the background, vectorize it into a clean two-layer SVG (palette colour fills +
   crisp line art), and optionally split it into animatable parts (head, ears, arms, tail, body) played by
-  a React rig with tilt, wave, swing, twitch, breathing and blinking. Use whenever the user attaches or
-  points to a picture and wants a cut-out, a transparent PNG, a vector, or wants that art to move in a video.
+  a React rig with tilt, wave, swing, twitch, breathing and blinking. Can also re-pose a character from any
+  pose into a clean A-pose or T-pose (front, plus a back view for backpacks, tails, capes) and auto-rig it.
+  Use whenever the user attaches or points to a picture and wants a cut-out, a transparent PNG, a vector,
+  an A/T-pose or turnaround of a character, or wants that art to move in a video.
 ---
 
 # Image to code: cut-out, vector, animated rig
@@ -53,6 +55,32 @@ Play it with [templates/VectorRig.tsx](./templates/VectorRig.tsx): copy it into 
 
 Depth, tuning, seam rules and limits: [references/pipeline.md](./references/pipeline.md).
 
+## 3. Any pose to A-pose / T-pose, then auto-rig
+
+A character in a random pose (arms crossed, holding something) needs hand-drawn part polygons. Re-posed
+into an A-pose or T-pose, every limb has its own pixels and the rig is computed.
+
+```bash
+S=.agents/skills/image-to-code/scripts
+# 1. re-pose (front, plus back when the back has details); --heads = height in head heights (chibi 2-3, adult 7-8)
+python -I $S/repose.py char.png --out-dir out --name fox --pose a --heads 3 --back "small backpack, fox tail"
+# 2. auto-rig each view (check out/fox_front_parts_joints.png), then build the vector parts
+python -I $S/auto_rig.py out/fox_a_front_nobg.png --guide out/guide_a_front.json --out out/fox_front_parts.json \
+  --eyes "cx,cy,rx,ry;cx,cy,rx,ry" --build projects/<slug>/public/rig_fox_front
+python -I $S/auto_rig.py out/fox_a_back_nobg.png --guide out/guide_a_back.json --out out/fox_back_parts.json \
+  --build projects/<slug>/public/rig_fox_back
+```
+
+| Step | Script | What it does |
+| :-- | :-- | :-- |
+| Pose guide | `scripts/pose_guide.py` | Gray mannequin in the target pose with the character's proportions (front with face marks, back with a hairline), joints JSON, optional OpenPose skeleton for ControlNet. |
+| Re-pose | `scripts/repose.py` | Sends [character, mannequin] to an image-edit model: Qwen-Image-Edit-2511 + AnyPose LoRA (Apache-2.0). Back view = turn-around of the new front. Cuts every result out. Backends: `fal` (`FAL_KEY`, paid), `comfyui` (local GPU, your API workflow with placeholders), `manual` (guides + prompts only). |
+| Auto-rig | `scripts/auto_rig.py` | Snaps the guide joints to the silhouette (neck, arm axis, hand tip, limb radius) and writes a `split_parts.py` spec: body, head, upper arm and forearm per side, with pivots, parents and idle motions. `--build` runs `split_parts.py`. |
+
+Gestures (wave, point) go through `VectorRig` `overrides` on `arm_r_upper` / `arm_r_lower`. Details,
+ComfyUI placeholders, how joints are found, animation recipes and limits:
+[references/pose-normalize.md](./references/pose-normalize.md).
+
 ## Rules
 
 - Check `<name>_preview.png` before using the SVG. Parts of the subject missing: lower `--tol` (e.g. 10);
@@ -60,5 +88,9 @@ Depth, tuning, seam rules and limits: [references/pipeline.md](./references/pipe
 - `--bg ai` needs `rembg` and a one-time model download (~170 MB model, ~250-300 MB with dependencies).
   Do not install it without the user's OK.
 - For rigs, render stills at the motion peaks and look at the seams up close before rendering the video.
+- `repose.py --backend fal` uploads the image to fal.ai and costs money (about $0.04 per 1024x1024 view at
+  the time of writing). Ask the user before the first paid run; `--backend manual` costs nothing.
+- Compare the re-posed character with the source (face, outfit, colours, accessories) before rigging. A
+  wrong detail: add `--extra "what it should look like"` or try another `--seed`.
 - Only convert images the user owns or may use (their own AI generations, their logos). Do not trace
   someone else's character, logo or artwork to pass it off as ours.
