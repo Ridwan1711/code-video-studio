@@ -1,0 +1,103 @@
+{
+ "scenes": [
+  {
+   "id": "s1",
+   "narration": "Kulkas lo gak bikin dingin. Coba pegang belakangnya. Anget, kan? Itu panas dari tahu sama tempe yang lo simpen semalem, dibuang keluar.",
+   "beats": [
+    {
+     "on": "gak bikin dingin",
+     "show": "a",
+     "enter": "stamp"
+    },
+    {
+     "on": "pegang",
+     "show": "b",
+     "enter": "rise"
+    },
+    {
+     "on": "tempe",
+     "show": "c",
+     "enter": "drop"
+    },
+    {
+     "on": "dibuang",
+     "show": "d",
+     "enter": "slideR"
+    }
+   ],
+   "elements": [
+    {
+     "id": "a",
+     "type": "Sticker",
+     "enter": "stamp"
+    },
+    {
+     "id": "b",
+     "type": "Sticker",
+     "enter": "rise"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "narration": "Jadi kerjanya mindahin. Di dalam pipa ada cairan namanya refrigeran, yang mendidih di bawah nol, jadi pas lewat dekat tempe dia nyedot panasnya, terus dikompres di bawah sampai panas banget. Tiga ribu kali semenit. Gila.",
+   "beats": [
+    {
+     "on": "mindahin",
+     "show": "e",
+     "enter": "slideL"
+    },
+    {
+     "on": "refrigeran",
+     "show": "f",
+     "enter": "pop"
+    },
+    {
+     "on": "nol",
+     "show": "g",
+     "enter": "grow"
+    },
+    {
+     "on": "Gila",
+     "show": "h",
+     "enter": "stamp"
+    }
+   ],
+   "elements": [
+    {
+     "id": "e",
+     "type": "Sticker",
+     "enter": "slideL"
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "pauseBefore": 0.3,
+   "narration": "Terus kenapa pintu kulkas lama-lama berat dibuka? Soalnya udara dingin nyusut... dan kulkas jadi kayak vakum kecil. Tunggu semenit, baru enteng.",
+   "beats": [
+    {
+     "on": "berat",
+     "show": "i",
+     "enter": "drop"
+    },
+    {
+     "on": "vakum",
+     "show": "j",
+     "enter": "fade"
+    }
+   ],
+   "elements": []
+  }
+ ],
+ "publish": {
+  "title": "Kulkas Gak Bikin Dingin, Terus Ngapain? | Mesin #3",
+  "caption": "Pegang belakang kulkas lo. Anget? Itu bukan error.\n\nKulkas cuma mindahin panas dari dalem ke luar.",
+  "hashtags": [
+   "mesin",
+   "kulkas",
+   "sains",
+   "shorts"
+  ]
+ }
+}

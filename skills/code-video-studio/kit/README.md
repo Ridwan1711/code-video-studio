@@ -334,6 +334,29 @@ const swap = diveSwapFrame(dive);                               // 1× → 2× �
 `HostCam` (Stickman in a webcam card), `AppWindow` (bare window chrome), `tokenizeLine` / `CODE_THEME` / `MONO_FONT`.
 All HTML, screen space, pure functions of the frame. Blueprint: `references/style-code-cast.md`.
 
+## 8g. Data (data-explainer: sourced charts, `kit/data/`)
+
+`StatCard` (counting number + change arrow), `RupiahText`, `LineChart` (drawn on, moving head dot, `marks` callouts),
+`ComparisonBars` (always from zero, `highlight` one), `PieDonut`, `IndonesiaMap` (choropleth over 33 Natural Earth provinces,
+`GEO_ALIAS` for newer ones), `SourceCard` (name + link + date, required last scene). Themes `DATA_THEMES` (paper, night). Data
+comes from a validated `data.json` (`sourcesOf`, `entriesOf`). All accept PlaceProps, origin = chart center, deterministic.
+Skill: `.agents/skills/data-explainer/`. Demo: `DataScene` in the showcase.
+
+## 8h. Kids (kids-story: dongeng + sing-along, `kit/kids/`)
+
+`Critter` (bunny / turtle / duck / cat; moods, poses, mouth follows the scene words; `KidCritter` in storyboard JSON), `KidsBackdrop`
+(day / evening / night, slow sun and clouds), `BouncingBallLyrics` (`lines` from `melody_to_wav.py` timings: ball lands on each
+syllable, the line fills as it is sung), `MoralCard`, `syllabify()`, `KIDS` palette. Soft motion only, no flashing, text 60 px+.
+Skill: `.agents/skills/kids-story/` (kid-safety gate `kids_check.py`, melody to backing track, chanted-vocal fitter). Demo: `KidsScene`.
+
+## 8i. Podcast (podcast-to-video: two speakers, auto camera cuts, `kit/podcast/`)
+
+`PodcastAuto` (set + `TalkingHead`s + camera + `SpeakerLowerThird`s + `AudioWaveform`; any storyboard scene with a `"podcast"` block
+renders it in AutoScene), `computeShots` / `useShots` (auto cuts from word timings: wide opener, cut to whoever speaks, reaction
+shot in long monologues), `TalkingHead` (mouth follows only its speaker's words; hair styles short/bun/long/hijab/cap/bald),
+`PodcastSet` + `PodcastDesk`, themes `PODCAST_THEMES`. Needs speaker-tagged words (TTS dialogue, or `diarize.py`).
+Skill: `.agents/skills/podcast-to-video/`. Demo: `PodcastScene`.
+
 ## 9. Motion helpers
 
 `springAt(frame, at, fps, "pop"|"snappy"|"bouncy"|"soft"|"stamp")`, `tween(frame,[a,b],[from,to],easing)`,
@@ -347,3 +370,86 @@ All are pure functions of frame. Never use `Math.random()` or CSS transitions.
 3. Add it to `projects/_kit-showcase` and render a still to check it.
 4. `sync_kit.mjs --project projects/_kit-showcase`, run `npx tsc --noEmit`, then update this README.
 5. Bump `KIT_VERSION` in `index.ts` for breaking changes.
+
+## 8c. Paper-cutout (stop-motion cut paper)
+
+`PaperStage{background,grain,vignette,step,boil,overlay}` (kraft tabletop, fibre texture, lamp vignette; motion held
+on twos via `usePaperFrame()`), `PaperShape{points|d,fill,depth,seed,rough,at,enter,origin,rotate,jitter}` (one torn
+piece; children are glued on and move with it), scenery `PaperHills`, `PaperSun`, `PaperCloud`, `PaperPalm`,
+`PaperHouse{lit}`, `PaperWaves`, titles `PaperLabel` (ransom-note letters), and `PaperPuppet{pose,walking,flip,hat,
+talk,name}` (split-pin puppet, poses `idle|wave|point|shrug|cheer|think`, hats `peci|caping|kerudung`).
+Helpers: `PAPER` palette / `paperColor`, `onTwos`, `boil`, `tornPath`, `rectPoints`, `ellipsePoints`, `blobPoints`.
+Entrances: `drop|rise|slide-left|slide-right|flip|pop|none`. Blueprint: `references/style-paper-cutout.md`.
+
+```tsx
+<PaperStage background="kraft" overlay={<Captions />}>
+  <PaperShape seed="sky" points={rectPoints(40, 40, 1000, 1180)} fill="sky" depth={4} enter="none" />
+  <PaperPuppet seed="siti" x={330} y={1480} hat="kerudung" pose="wave" talk at={cue("Siti")} name="SITI" />
+</PaperStage>
+```
+
+## 8d. Whiteboard-doodle (marker draw-on)
+
+`SketchStage{board:"whiteboard"|"notebook"|"chalk"|"kraft",ink,overlay}`, draw-on primitives `SketchStrokes`,
+`SketchLine`, `SketchRect`, `SketchCircle`, `SketchArrow{bend}`, `SketchUnderline{double}`, `SketchCheck`, `SketchCross`,
+`SketchStar`, `SketchPerson{arms}`, `SketchText{speed,pen,tilt,align}` (written on, pen rides the edge),
+`SketchHighlight` (draw before the text), `SketchBars{values,labels,stagger}` (axes then hatched bars), `MarkerPen`.
+Shared props: `at`, `dur`, `color`, `width`, `wobble`, `pen`, `eraseAt`, `seed`. Geometry helpers in `sketchGeo.ts`:
+`roughen`, `partial`, `polyLength`, `toPath`, `ellipseStroke`, `rectStrokes`, `arrowStrokes`, palette `SKETCH`.
+Blueprint: `references/style-whiteboard-doodle.md`.
+
+```tsx
+<SketchStage overlay={<Captions style="clean" fontSize={44} />}>
+  <SketchText text="Nabung 100rb / bulan" x={100} y={140} size={76} at={2} pen />
+  <SketchBars x={760} y={800} w={900} h={520} values={[12, 26, 42, 61, 84]} at={cue("Tahun")} stagger={8} />
+</SketchStage>
+```
+
+## 8e. Kinetic-type (kinetic typography)
+
+`KineticStage{mood,flips,hits,decor,font,weight,tracking,safe,showSafe,overlay}` (flat color world, 5 moods,
+background `flips` on beats, hit-shake, platform safe area), `KineticText{emphasis,layout,kinds,uppercase,punctuation,
+numbers,digits,enter,lead,maxSize,exit,sfx}` (the whole scene: phrases from word timings, a new layout per phrase),
+`KineticPhrase` (one phrase), `Emphasis{kind:"punch"|"color"|"highlight"|"underline"|"strike"|"shake"|"outline"}`,
+`WordSlam`, `RollingNumber{to,from,at,dur,prefix,suffix,decimals,locale,mode:"odometer"|"count"}`, `MaskReveal`,
+`KineticLetters` (per-letter stagger), `ColorFlip`, `KineticAuto` (director mode). Helpers: `planKinetic`,
+`groupPhrases`, `layoutPhrase`, `chooseLayout`, `kineticSafe`, `KINETIC_PALETTES`, `parseNumberToken`.
+Layouts: `auto | stack | center | split | diagonal | giant`. Blueprint: `references/style-kinetic-type.md`.
+
+Director mode: `"kinetic": { "mood": "punch", "emphasis": ["juta"], "flips": [{ "at": "MITOS", "scheme": 1 }], "digits": true }`
+on a scene (or on the storyboard root as a default) renders the scene as kinetic type via `AutoScene`.
+
+```tsx
+<KineticStage mood="punch" flips={[{ at: "MITOS", scheme: 1 }]}>
+  <KineticText emphasis={["sejuta", { word: "Apple", kind: "highlight" }]} digits />
+</KineticStage>
+```
+
+## 8f. Anime-cel (cel-shaded anime characters + manga effects)
+
+`AnimeCharacter{look,expression,expressionAt,pose,poseFrom,poseAt,talking,turn,facing,label,fx,mood,rim,reactAt,hopAt,gaze}`
+(full figure, big head, feet at x/y, takes `PlaceProps`), `AnimeActor{name,speaker,narrator}` (beat-driven twin of `Actor`:
+same `mood`/`pose`/`fx`/`facing`/`x` beats; cast names budi, rina, dedi, ujang, andi, lilis, haris wear their anime look),
+parts `AnimeFace`, `HairBack`/`HairFront`, `Hat`, `CelShape` (flat fill + hard shadow + rim + outline from one path), lip flap
+`useLipFlap`/`AnimeMouth`, effects `FocusLines{kind:"focus"|"speed"}`, `Halftone`, `ImpactFrame{text}`, `PanelSplit{panels,layout}`,
+backdrops `AnimeBackdrop{kind:"sky"|"room"|"street",mood,floor}`. Data: `ANIME_CAST`, `ANIME_MOODS`, `EXPRESSIONS`.
+Director mode: element types `AnimeActor`, `AnimeBackdrop`, `FocusLines`, `Halftone`, `ImpactFrame` in `AutoScene`.
+Poses: `idle wave point pointUp celebrate cheer offer present hold think shrug facepalm crossed hips scared`.
+Expressions: `neutral happy joy deadpan sparkle smug angry shocked chibi sad crying blush nervous confused tired sleepy love`.
+Blueprint: `references/style-anime-cel.md`.
+
+```tsx
+<Stage>
+  <AnimeBackdrop kind="room" floor={0.72} mood="hustle" />
+  <AnimeCharacter look="budi" x={270} y={1390} scale={1.3} expression="nervous" pose="shrug" talking={{ speaker: "budi" }} />
+  <AnimeCharacter look="rina" x={750} y={1390} scale={1.3} expression="angry" pose="point" talking={{ speaker: "rina" }} />
+  <ImpactFrame at={366} text="HAH?!" />
+</Stage>
+```
+
+## 9b. Humanize helpers (anti-slop, `core/humanize.ts`)
+
+`humanStagger(count,{seed,gap,variance,start})` (uneven reveal times), `humanAt(cueFrame, seed, early, late)` (lands a hair
+early/late of the word), `jitterFrames(seed, amount)` / `jitterValue(seed, amount)`, `handWobble(frame,{seed,amp,...})` /
+`wobbleTransform` (subtle hand shake for lines and arrows), `breathe(frame, seed, amp, period)` (idle scale), `pickEnters(count,
+seed, pool)` (varied entrances, no immediate repeats). All pure and seeded. Skill: `.agents/skills/anti-slop/`.

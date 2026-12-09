@@ -5,7 +5,7 @@ You describe the video; the agent writes the script, the voice-over, the animati
 the captions, the sound, and renders an MP4.
 
 These are the **agent skills** behind our channels: stickman stories, pixel-art science loops,
-3D x-ray machine explainers, and the *Code to Video* tutorial series.
+3D x-ray machine explainers, kids' stories, data explainers, podcasts, and the *Code to Video* tutorial series.
 
 ![Videos made with these skills](docs/showreel.jpg)
 
@@ -20,10 +20,16 @@ These are the **agent skills** behind our channels: stickman stories, pixel-art 
 
 | Skill | What it makes | Format |
 | :--- | :--- | :--- |
-| [`code-video-studio`](skills/code-video-studio) | The core studio: Studio-Kit (rigged stickman with lip-sync, props, cards, HUD, camera, captions), audio-first TTS with word timestamps, procedural SFX + music, loudness mastering. Styles: **stickman story**, **pixel sim**, **low-poly diorama**, **watercolor storybook**, **code-cast** (developer tutorials) | 9:16 and 16:9 |
+| [`code-video-studio`](skills/code-video-studio) | The core studio: Studio-Kit (rigged stickman with lip-sync, props, cards, HUD, camera, captions), audio-first TTS with word timestamps, procedural SFX + music, loudness mastering. Styles: **stickman story**, **pixel sim**, **low-poly diorama**, **watercolor storybook**, **code-cast** (developer tutorials), **paper cutout**, **whiteboard doodle**, **kinetic type**, **anime cel** | 9:16 and 16:9 |
 | [`mechanism-explainer`](skills/mechanism-explainer) | "How does X work" in x-ray slow motion: a 3D toon machine, one camera that dives inside, a slow-mo HUD, sound words, speed-ramp finale. Procedural, no 3D files | 9:16 |
 | [`8bit-education`](skills/8bit-education) | Pixel-art science micro-simulations: razor-sharp integer pixel grid, chiptune music, 8-bit SFX, seamless 30 s loops | 9:16 |
 | [`farmer-wawan`](skills/farmer-wawan) | A full series template: a host character (pure-SVG puppet), microscope zoom levels, kid-friendly plant science | 9:16 |
+| [`image-to-code`](skills/image-to-code) | Attach an image, get code: background removed (OpenCV, no download), a clean two-layer SVG (palette fills + crisp line art, via VTracer), and an animated rig (head tilt, ear twitch, tail swing, waving arm, breathing, blink) played by a React component | any |
+| [`kids-story`](skills/kids-story) | Original kids' fairy tales and sing-along songs: cute critters, bouncing-ball lyrics, melody-to-song scripts, a kid-safety gate | 9:16 and 16:9 |
+| [`data-explainer`](skills/data-explainer) | Data stories from a validated `data.json` (every number with source, URL and date): bars, lines, donuts, maps, count-ups cued to the voice | 9:16 and 16:9 |
+| [`podcast-to-video`](skills/podcast-to-video) | A recorded conversation into a video: transcribe, diarize, word timeline, talking heads with auto cuts, captions, a clip finder | 9:16 |
+| [`hook-optimizer`](skills/hook-optimizer) | Scores the first 3 seconds of a storyboard, suggests stronger hooks, cuts Shorts from long videos | any |
+| [`anti-slop`](skills/anti-slop) | Makes scripts, voice and motion stop feeling AI-generated: a linter (0-100), a rewrite guide for natural spoken Indonesian, TTS delivery and motion humanizers | any |
 
 Every skill is a `SKILL.md` playbook plus the code it needs (components, scripts, references), so
 an agent can follow it end to end.
@@ -40,6 +46,7 @@ Or copy the folders you want from `skills/` into your project's `.agents/skills/
 The skills' commands assume `.agents/skills/<name>/`.
 
 **Requirements:** Node.js 18+, Python 3.10+, FFmpeg, `pip install edge-tts numpy`.
+`image-to-code` also needs `pip install opencv-python vtracer`.
 Remotion downloads its own headless Chrome on the first render.
 
 **Voice:** edge-tts works out of the box for free. For the natural voices in our videos we use
@@ -84,13 +91,16 @@ skills/
   mechanism-explainer/   SKILL.md, lib/ (3D x-ray stage), template/, scripts/, references/
   8bit-education/        SKILL.md, kit/, scripts/, references/
   farmer-wawan/          SKILL.md, pixel/, templates/, scripts/, references/
+  image-to-code/         SKILL.md, scripts/ (remove_bg, vectorize, image_to_vector, split_parts), templates/VectorRig.tsx, references/
+  kids-story/ data-explainer/ podcast-to-video/ hook-optimizer/ anti-slop/   SKILL.md, scripts/, references/
 docs/                    images for this README
 ```
 
 ## Bahasa Indonesia
 
 Kumpulan skill untuk agent AI supaya bisa bikin video animasi **full kode**: naskah, suara (TTS),
-animasi React/Remotion, caption karaoke, SFX dan musik, sampai file MP4. Pasang dengan
+animasi React/Remotion, caption karaoke, SFX dan musik, sampai file MP4. Ada juga `image-to-code`:
+lampirkan gambar karakter, latarnya dihapus, diubah jadi SVG vektor, lalu bisa digerakkan. Pasang dengan
 `npx skills add Ridwan1711/code-video-studio`, lalu minta agent kamu bikin video pakai skill-nya.
 Cara kerjanya dibahas lengkap di seri **Code to Video**.
 

@@ -234,6 +234,15 @@ def eleven_key_pool() -> List[Tuple[str, str]]:
                 if m and value.strip():
                     found.append((int(m.group(1)), name, value.strip()))
             pool += [(name, value) for _, name, value in sorted(found) if all(value != k for _, k in pool)]
+        # Also pick up numbered keys ELEVENLAB_API_KEY_2.._5 (highest number first)
+        numbered = []
+        for name, value in os.environ.items():
+            m = re.fullmatch(r"ELEVENT?LABS?_API_KEY_(\d+)", name, flags=re.IGNORECASE)
+            if m and value.strip():
+                numbered.append((int(m.group(1)), name, value.strip()))
+        for _, name, value in sorted(numbered, reverse=True):
+            if all(value != k for _, k in pool):
+                pool.append((name, value))
         for name in ("ELEVENLABS_API_KEY", "ELEVENLAB_API_KEY"):
             v = os.environ.get(name, "").strip()
             if v and all(v != k for _, k in pool):
@@ -243,7 +252,12 @@ def eleven_key_pool() -> List[Tuple[str, str]]:
 
 
 def synth_elevenlabs_tts(
-    text: str, voice: str, model: str, out_path: Path, fps: int
+    text: str,
+    voice: str,
+    model: str,
+    out_path: Path,
+    fps: int,
+    voice_settings: Optional[Dict[str, Any]] = None,
 ) -> Tuple[float, List[Dict[str, Any]]]:
     pool = eleven_key_pool()
     if not pool:
@@ -252,12 +266,13 @@ def synth_elevenlabs_tts(
 
     voice_id = voice or "21m00Tcm4TlvDq8ikWAM"
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
-    payload = json.dumps(
-        {
-            "text": text,
-            "model_id": model or "eleven_multilingual_v2",
-        }
-    ).encode("utf-8")
+    body_obj: Dict[str, Any] = {
+        "text": text,
+        "model_id": model or "eleven_multilingual_v2",
+    }
+    if voice_settings:
+        body_obj["voice_settings"] = voice_settings
+    payload = json.dumps(body_obj).encode("utf-8")
     data = None
     while pool:
         slot, api_key = pool[0]
@@ -656,6 +671,7 @@ async def synth_any(
     out_path: Path,
     fps: int,
     style_prompt: str = "",
+    voice_settings: Optional[Dict[str, Any]] = None,
 ) -> Tuple[float, List[Dict[str, Any]]]:
     """One utterance with any provider (custom provider is not supported here)."""
     if provider == "edge":
@@ -663,7 +679,7 @@ async def synth_any(
     if provider == "openai":
         return synth_openai_tts(text, voice, model, out_path, fps)
     if provider == "elevenlabs":
-        return synth_elevenlabs_tts(text, voice, model, out_path, fps)
+        return synth_elevenlabs_tts(text, voice, model, out_path, fps, voice_settings=voice_settings)
     if provider == "gemini":
         return synth_gemini_tts(text, voice, model, out_path, fps, style_prompt=style_prompt)
     raise ValueError(f"Provider {provider} cannot synthesize dialogue lines")
@@ -689,12 +705,13 @@ async def synth_dialogue_scene(
     speaker_styles: Dict[str, str],
     gap_frames: int,
     delay_sec: float,
+    default_voice_settings: Optional[Dict[str, Any]] = None,
+    speaker_voice_settings: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[float, List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Synthesize each line with its speaker's voice, join them, return (duration, words, lines)."""
     pcm = bytearray()
     words_out: List[Dict[str, Any]] = []
     lines_out: List[Dict[str, Any]] = []
-    gap = b"\x00\x00" * int(round(LINE_SR * gap_frames / fps))
     lines = scene.get("lines") or []
     for li, line in enumerate(lines):
         text = (line.get("text") or "").strip()
@@ -703,13 +720,25 @@ async def synth_dialogue_scene(
             continue
         voice = line.get("voice") or voices.get(speaker) or default_voice
         prompt = line.get("stylePrompt") or speaker_styles.get(speaker) or style_prompt
+        vs: Dict[str, Any] = {}
+        if default_voice_settings:
+            vs.update(default_voice_settings)
+        if speaker_voice_settings and speaker in speaker_voice_settings:
+            vs.update(speaker_voice_settings[speaker])
+        if isinstance(line.get("voiceSettings"), dict):
+            vs.update(line["voiceSettings"])
         tmp = out_audio.with_name(f"{scene_id}__line{li:02d}.mp3")
-        _, words = await synth_any(provider, text, voice, rate, model, tmp, fps, prompt)
+        _, words = await synth_any(provider, text, voice, rate, model, tmp, fps, prompt, voice_settings=vs or None)
         level_audio(tmp)  # equal loudness per speaker before joining
         line_pcm = decode_pcm16(tmp)
         tmp.unlink(missing_ok=True)
-        if pcm:
-            pcm.extend(gap)
+        # Optional comedic pause before this line: pauseBefore (sec) or gapFrames (frames)
+        if line.get("pauseBefore") is not None:
+            pre_sec = max(0.0, float(line["pauseBefore"]))
+            pcm.extend(b"\x00\x00" * int(round(LINE_SR * pre_sec)))
+        elif pcm:
+            gf = int(line["gapFrames"]) if line.get("gapFrames") is not None else gap_frames
+            pcm.extend(b"\x00\x00" * int(round(LINE_SR * max(0, gf) / fps)))
         offset_sec = len(pcm) / 2 / LINE_SR
         pcm.extend(line_pcm)
         end_sec = len(pcm) / 2 / LINE_SR
@@ -738,6 +767,8 @@ async def synth_dialogue_scene(
         print(f"  [{provider}] {scene_id} line {li} ({speaker}, {voice}): {end_sec - offset_sec:.2f}s")
         if delay_sec > 0 and li < len(lines) - 1:
             time.sleep(delay_sec)
+    # Add a clean 150ms silence tail so MP3 framing never clips the final syllable
+    pcm.extend(b"\x00\x00" * int(round(LINE_SR * 0.15)))
     wav_path = out_audio.with_suffix(".joined.wav")
     with wave.open(str(wav_path), "wb") as wf:
         wf.setnchannels(1)
@@ -783,7 +814,7 @@ async def run(args: argparse.Namespace) -> None:
     ELEVEN_KEY_GROUP = (storyboard.get("ttsKeyGroup") or os.environ.get("TTS_KEY_GROUP") or "").strip() or None
     ELEVEN_KEY_ENV = (storyboard.get("ttsKeyEnv") or os.environ.get("TTS_KEY_ENV") or "").strip() or None
     global_style_prompt = storyboard.get("ttsStylePrompt") or ""
-    padding_frames = int(args.padding_frames)
+    padding_frames = int(storyboard.get("paddingFrames", args.padding_frames))
     delay_sec = float(
         args.delay if args.delay is not None else (4.0 if provider == "gemini" else 0.0)
     )
@@ -829,6 +860,9 @@ async def run(args: argparse.Namespace) -> None:
             print(f"[reuse] could not read previous timeline: {e}")
     voices: Dict[str, str] = storyboard.get("voices") or {}
     speaker_styles: Dict[str, str] = storyboard.get("speakerStyles") or {}
+    default_vs: Optional[Dict[str, Any]] = storyboard.get("ttsVoiceSettings") or None
+    speaker_vs: Dict[str, Dict[str, Any]] = storyboard.get("speakerVoiceSettings") or {}
+    default_gap_frames = int(storyboard.get("lineGapFrames", args.line_gap_frames))
 
     for idx, scene in enumerate(scenes_list, start=1):
         scene_id = scene.get("id") or f"scene_{idx:02d}"
@@ -881,8 +915,10 @@ async def run(args: argparse.Namespace) -> None:
         if dialogue and provider != "custom":
             duration_sec, words, lines_meta = await synth_dialogue_scene(
                 scene, scene_id, provider, voices, voice, rate, model, fps, out_audio,
-                style_prompt, speaker_styles, int(args.line_gap_frames),
+                style_prompt, speaker_styles, default_gap_frames,
                 delay_sec if provider == "gemini" else 0.0,
+                default_voice_settings=default_vs,
+                speaker_voice_settings=speaker_vs,
             )
         elif provider == "edge":
             duration_sec, words = await synth_edge_tts(
@@ -893,8 +929,11 @@ async def run(args: argparse.Namespace) -> None:
                 narration, voice, model, out_audio, fps
             )
         elif provider == "elevenlabs":
+            scene_vs = dict(default_vs or {})
+            if isinstance(scene.get("voiceSettings"), dict):
+                scene_vs.update(scene["voiceSettings"])
             duration_sec, words = synth_elevenlabs_tts(
-                narration, voice, model, out_audio, fps
+                narration, voice, model, out_audio, fps, voice_settings=scene_vs or None
             )
         elif provider == "gemini":
             duration_sec, words = synth_gemini_tts(

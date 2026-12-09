@@ -57,6 +57,13 @@ import { Burst, FloatUp, Rain } from "../props/particles";
 import { Depth, SceneCamera } from "../stage/Camera";
 import { BoilFilter, ImpactLines, useLook } from "../stage/Atmosphere";
 import { SkyGradient, Stage, useStage } from "../stage/Stage";
+import { KineticAuto } from "../kinetic/Phrase";
+import { AnimeActor } from "../anime/AnimeActor";
+import { AnimeBackdrop } from "../anime/Backdrop";
+import { FocusLines, Halftone, ImpactFrame } from "../anime/Fx";
+import { PodcastAuto, TalkingHead, AudioWaveform, SpeakerLowerThird } from "../podcast";
+import { BouncingBallLyrics, Critter, KidsBackdrop, MoralCard } from "../kids";
+import { ComparisonBars, IndonesiaMap, LineChart, PieDonut, RupiahText, SourceCard, StatCard } from "../data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyFC = React.FC<any>;
@@ -65,6 +72,25 @@ type AnyFC = React.FC<any>;
 export const ELEMENTS: Record<string, AnyFC> = {
   Actor,
   Stickman: Actor,
+  AnimeActor,
+  AnimeBackdrop,
+  FocusLines,
+  Halftone,
+  ImpactFrame,
+  LineChart,
+  ComparisonBars,
+  PieDonut,
+  StatCard,
+  IndonesiaMap,
+  SourceCard,
+  RupiahText,
+  KidCritter: Critter,
+  KidsBackdrop,
+  MoralCard,
+  BouncingBallLyrics,
+  TalkingHead,
+  AudioWaveform,
+  SpeakerLowerThird,
   Sticker,
   Pill,
   TitleCard,
@@ -313,6 +339,10 @@ export const AutoScene: React.FC = () => {
       </>
     );
   }
+  // kinetic-type: { "kinetic": { "mood": "punch", "emphasis": ["juta"], "layout": "auto" } } (see kit/kinetic)
+  if (meta?.kinetic) return <KineticAuto config={meta.kinetic} />;
+  // podcast-to-video: { "podcast": { "show": "...", "speakers": [{ "id": "raka", "name": "Raka", "role": "Host" }] } } (see kit/podcast)
+  if (meta?.podcast) return <PodcastAuto config={meta.podcast as any} />;
   const look = useLook();
   const raw = Array.isArray(meta?.elements) ? (meta!.elements as SceneElement[]) : [];
   const elements = expand(raw);
@@ -322,7 +352,7 @@ export const AutoScene: React.FC = () => {
   const focus: Record<string, { x: number; y: number }> = {};
   for (const el of elements) {
     if (typeof el.x !== "number" || typeof el.y !== "number") continue;
-    const isChar = el.type === "Actor" || el.type === "Stickman";
+    const isChar = el.type === "Actor" || el.type === "Stickman" || el.type === "AnimeActor";
     const sc = (el.scale as number | undefined) ?? 1;
     focus[el.id!] = { x: el.x, y: isChar ? el.y - 190 * sc : el.y };
     const base = el.id!.split(".")[0];
@@ -370,7 +400,7 @@ export const AutoScene: React.FC = () => {
               return null;
             }
             const base = id!.split(".")[0];
-            const extra = type === "Actor" || type === "Stickman" ? { name: id, speaker: (props.speaker as string | undefined) ?? base } : {};
+            const extra = type === "Actor" || type === "Stickman" || type === "AnimeActor" ? { name: id, speaker: (props.speaker as string | undefined) ?? base } : {};
             return (
               <Depth key={id} z={z}>
                 <Comp beat={id} {...props} {...extra} />

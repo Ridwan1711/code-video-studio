@@ -27,6 +27,10 @@ Choose a visual preset based on the user's topic and aspect ratio, then **read i
 | `stickman-story` | **2D Vector Stickman & Data Story** | `16:9` (1920×1080) or `9:16` | Personal finance, life comparisons, storytelling with live HUD counters & charts | [style-2d-stickman-story.md](./references/style-2d-stickman-story.md) |
 | `storybook-watercolor` | **2D Ink & Watercolor Storybook (Pure SVG)** | `9:16` (1080×1920) or `16:9` | Farmer Wawan (`@FarmerWawan`) botanical science & nature explainers using rigged `<FarmerWawan />` SVG puppet | [style-blender-watercolor.md](./references/style-blender-watercolor.md) |
 | `code-cast` | **Developer Tutorial Screencast (Code + Terminal + Live Preview)** | `16:9` (1920×1080) | Programming tutorials (Code to Video series): animated editor, terminal, preview pane, flow diagrams, host cam | [style-code-cast.md](./references/style-code-cast.md) |
+| `paper-cutout` | **Stop-Motion Cut Paper (Torn Shapes + Split-Pin Puppets)** | `9:16` (1080×1920) or `16:9` | Folk tales, kids' stories, history and culture, cozy narrated Shorts | [style-paper-cutout.md](./references/style-paper-cutout.md) |
+| `whiteboard-doodle` | **Whiteboard Marker Explainer (Draw-On Doodles + Handwriting)** | `16:9` (1920×1080) or `9:16` | Concept explainers, finance/math, how-it-works lessons drawn as the voice speaks | [style-whiteboard-doodle.md](./references/style-whiteboard-doodle.md) |
+| `kinetic-type` | **Kinetic Typography (Words Land on the Voice)** | `9:16` (1080×1920) or `16:9` | Shorts hooks, fakta/mitos verdicts, quotes, punchy recaps, intros | [style-kinetic-type.md](./references/style-kinetic-type.md) |
+| `anime-cel` | **2D Anime Cel-Shaded (Original Characters, Lip Flap, Manga FX)** | `9:16` (1080×1920) or `16:9` | Budi-style comedy, dialogue drama, reaction bits, podcast-style conversations | [style-anime-cel.md](./references/style-anime-cel.md) |
 
 > To add a new visual style later, add a new `references/style-<id>.md` blueprint and register its template in `scripts/scaffold_project.mjs`.
 
@@ -83,6 +87,8 @@ npm install
 ```
 
 ### Phase 3: Model-Agnostic TTS + Word Timestamps
+
+> **Before generating TTS**, run the anti-slop linter and fix the script: `python3 -I .agents/skills/anti-slop/scripts/slop_check.py projects/<slug>` (see [anti-slop](../anti-slop/SKILL.md)). TTS credits are spent per run.
 
 Generate per-scene (or full-script) voiceover audio and exact word-level timestamps using [generate_tts.py](./scripts/generate_tts.py). Read [tts-providers.md](./references/tts-providers.md) for provider flags (`edge`, `openai`, `elevenlabs`, `gemini`, `custom`).
 

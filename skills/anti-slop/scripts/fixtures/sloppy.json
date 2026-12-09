@@ -1,0 +1,177 @@
+{
+ "title": "Rahasia Luar Biasa Kulkas yang Wajib Kamu Tahu!!! 🔥😱🤯",
+ "scenes": [
+  {
+   "id": "s1",
+   "narration": "Tahukah kamu bagaimana kulkas bekerja? Di era digital ini, kulkas merupakan sebuah perangkat yang sangat penting untuk kehidupan kita. Mari kita selami rahasianya!",
+   "beats": [
+    {
+     "on": "Tahukah",
+     "show": "a",
+     "enter": "pop"
+    },
+    {
+     "on": "kulkas bekerja",
+     "show": "b",
+     "enter": "pop"
+    },
+    {
+     "on": "digital",
+     "show": "c",
+     "enter": "pop"
+    },
+    {
+     "on": "perangkat",
+     "show": "d",
+     "enter": "pop"
+    },
+    {
+     "on": "selami",
+     "show": "e",
+     "enter": "pop"
+    }
+   ],
+   "elements": [
+    {
+     "id": "a",
+     "type": "Sticker",
+     "enter": "pop"
+    },
+    {
+     "id": "b",
+     "type": "Sticker",
+     "enter": "pop"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "narration": "Pertama, kulkas memiliki kompresor yang sangat penting. Kedua, kulkas memiliki evaporator yang sangat penting. Ketiga, kulkas memiliki kondensor yang sangat penting. Hal ini menjadi kunci utama efisiensi!",
+   "beats": [
+    {
+     "on": "Pertama",
+     "show": "f",
+     "enter": "pop"
+    },
+    {
+     "on": "Kedua",
+     "show": "g",
+     "enter": "pop"
+    },
+    {
+     "on": "Ketiga",
+     "show": "h",
+     "enter": "pop"
+    },
+    {
+     "on": "Hal ini",
+     "show": "i",
+     "enter": "pop"
+    }
+   ],
+   "elements": [
+    {
+     "id": "f",
+     "type": "Sticker",
+     "enter": "pop"
+    },
+    {
+     "id": "g",
+     "type": "Sticker",
+     "enter": "pop"
+    },
+    {
+     "id": "h",
+     "type": "Sticker",
+     "enter": "pop"
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "narration": "Kulkas tidak hanya mendinginkan makanan, tetapi juga memainkan peran penting dalam menjaga kesehatan! Kulkas bekerja secara efektif dan efisien! Kulkas dapat menghemat listrik, uang, dan waktu! Ternyata, ini adalah hal yang luar biasa!",
+   "beats": [
+    {
+     "on": "Kulkas",
+     "show": "j",
+     "enter": "pop"
+    },
+    {
+     "on": "memainkan",
+     "show": "k",
+     "enter": "pop"
+    },
+    {
+     "on": "efektif",
+     "show": "l",
+     "enter": "pop"
+    },
+    {
+     "on": "menghemat",
+     "show": "m",
+     "enter": "pop"
+    }
+   ],
+   "elements": [
+    {
+     "id": "j",
+     "type": "Sticker",
+     "enter": "pop"
+    },
+    {
+     "id": "k",
+     "type": "Sticker",
+     "enter": "pop"
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "narration": "Pada akhirnya, kulkas membawa dapur kita ke level berikutnya. Kesimpulannya, kulkas adalah solusi terbaik. Semoga video ini bermanfaat. Jangan lupa like, share, dan subscribe!",
+   "beats": [
+    {
+     "on": "Pada akhirnya",
+     "show": "n",
+     "enter": "pop"
+    },
+    {
+     "on": "Kesimpulannya",
+     "show": "o",
+     "enter": "pop"
+    },
+    {
+     "on": "Semoga",
+     "show": "p",
+     "enter": "pop"
+    },
+    {
+     "on": "Jangan lupa",
+     "show": "q",
+     "enter": "pop"
+    }
+   ],
+   "elements": [
+    {
+     "id": "n",
+     "type": "Sticker",
+     "enter": "pop"
+    },
+    {
+     "id": "o",
+     "type": "Sticker",
+     "enter": "pop"
+    }
+   ]
+  }
+ ],
+ "publish": {
+  "title": "Rahasia Luar Biasa Kulkas yang Wajib Kamu Tahu!!! 🔥😱🤯",
+  "caption": "Tahukah kamu rahasia kulkas? Simak sampai habis ya! 🔥🔥🔥 🚀 😱 🤯 😍 #fyp #viral #foryou #trending",
+  "hashtags": [
+   "fyp",
+   "viral",
+   "foryou",
+   "trending"
+  ]
+ }
+}

@@ -7,7 +7,7 @@
  *
  * Catalog with examples: kit/README.md
  */
-export const KIT_VERSION = "1.3.0";
+export const KIT_VERSION = "1.4.0";
 
 // core
 export * from "./core/theme";
@@ -66,3 +66,27 @@ export * from "./watercolor/WatercolorStage";
 
 // code-cast (developer tutorials: editor, terminal, preview, flow diagrams, host cam)
 export * from "./codecast";
+
+// paper-cutout (stop-motion cut paper: torn shapes, scenery, split-pin puppets, cut-letter titles)
+export * from "./paper";
+
+// whiteboard-doodle (marker draw-on strokes, handwriting, doodle icons & charts)
+export * from "./sketch";
+
+// anti-slop (seeded timing jitter, uneven stagger, hand wobble)
+export * from "./core/humanize";
+
+// kinetic-type (kinetic typography: words land on the voice, emphasis, rolling numbers, color flips)
+export * from "./kinetic";
+
+// anime-cel (cel-shaded anime characters, expressions, lip flap, manga effects, backdrops)
+export * from "./anime";
+
+// data-explainer (sourced charts: LineChart, ComparisonBars, PieDonut, StatCard, IndonesiaMap, SourceCard, RupiahText)
+export * from "./data";
+
+// kids-story (dongeng + sing-along: friendly critters, kids backdrop, bouncing-ball lyrics, moral card)
+export * from "./kids";
+
+// podcast-to-video (two-speaker set, talking heads, auto camera cuts, lower thirds, waveform)
+export * from "./podcast";
