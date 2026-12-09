@@ -24,7 +24,7 @@ These are the **agent skills** behind our channels: stickman stories, pixel-art 
 | [`mechanism-explainer`](skills/mechanism-explainer) | "How does X work" in x-ray slow motion: a 3D toon machine, one camera that dives inside, a slow-mo HUD, sound words, speed-ramp finale. Procedural, no 3D files | 9:16 |
 | [`8bit-education`](skills/8bit-education) | Pixel-art science micro-simulations: razor-sharp integer pixel grid, chiptune music, 8-bit SFX, seamless 30 s loops | 9:16 |
 | [`farmer-wawan`](skills/farmer-wawan) | A full series template: a host character (pure-SVG puppet), microscope zoom levels, kid-friendly plant science | 9:16 |
-| [`image-to-code`](skills/image-to-code) | Attach an image, get code: background removed (OpenCV, no download), a clean two-layer SVG (palette fills + crisp line art, via VTracer), and an animated rig (head tilt, ear twitch, tail swing, waving arm, breathing, blink) played by a React component. **New:** re-pose any character into an A-pose or T-pose (front + back for backpacks and tails) and auto-rig it: automatic with a paid fal.ai key (Qwen-Image-Edit-2511 + AnyPose), or free via a ready-made prompt for ChatGPT / Gemini | any |
+| [`image-to-code`](skills/image-to-code) | Attach an image, get code: background removed (OpenCV, no download), a clean two-layer SVG (palette fills + crisp line art, via VTracer), and an animated rig (head tilt, ear twitch, tail swing, waving arm, breathing, blink) played by a React component. **New:** re-pose any character into an A-pose or T-pose (front + back for backpacks and tails) and auto-rig it: automatic with a paid fal.ai key (Qwen-Image-Edit-2511 + AnyPose), or free via a ready-made prompt for ChatGPT / Gemini. Or have the model draw a **parts sheet** and assemble it into a seamless puppet rig | any |
 | [`kids-story`](skills/kids-story) | Original kids' fairy tales and sing-along songs: cute critters, bouncing-ball lyrics, melody-to-song scripts, a kid-safety gate | 9:16 and 16:9 |
 | [`data-explainer`](skills/data-explainer) | Data stories from a validated `data.json` (every number with source, URL and date): bars, lines, donuts, maps, count-ups cued to the voice | 9:16 and 16:9 |
 | [`podcast-to-video`](skills/podcast-to-video) | A recorded conversation into a video: transcribe, diarize, word timeline, talking heads with auto cuts, captions, a clip finder | 9:16 |
@@ -91,7 +91,7 @@ skills/
   mechanism-explainer/   SKILL.md, lib/ (3D x-ray stage), template/, scripts/, references/
   8bit-education/        SKILL.md, kit/, scripts/, references/
   farmer-wawan/          SKILL.md, pixel/, templates/, scripts/, references/
-  image-to-code/         SKILL.md, scripts/ (remove_bg, vectorize, image_to_vector, split_parts, pose_guide, repose, auto_rig), templates/VectorRig.tsx, references/
+  image-to-code/         SKILL.md, scripts/ (remove_bg, vectorize, image_to_vector, split_parts, pose_guide, repose, auto_rig, assemble_parts), templates/VectorRig.tsx, references/
   kids-story/ data-explainer/ podcast-to-video/ hook-optimizer/ anti-slop/   SKILL.md, scripts/, references/
 docs/                    images for this README
 ```

@@ -55,7 +55,22 @@ Play it with [templates/VectorRig.tsx](./templates/VectorRig.tsx): copy it into 
 
 Depth, tuning, seam rules and limits: [references/pipeline.md](./references/pipeline.md).
 
-## 3. Any pose to A-pose / T-pose, then auto-rig
+## 3. Best rig: a parts sheet, assembled
+
+The cleanest rig comes from an image model drawing every body part apart (hidden areas filled in, rounded
+joint ends), then `assemble_parts.py` putting them together: no seams, so big gestures (waving) work.
+Free: hand the user the prompt in [references/parts-sheet-prompt.md](./references/parts-sheet-prompt.md)
+for ChatGPT / Gemini, with their character (a clean A/T-pose works best).
+
+```bash
+python -I .agents/skills/image-to-code/scripts/assemble_parts.py neko_parts.png --out-dir projects/<slug>/public/rig_neko \
+  --eyes "cx,cy,rx,ry;cx,cy,rx,ry"   # eyes in sheet pixels, optional
+```
+
+Check `parts_numbered.png` (labels guessed from an exploded T-pose layout) and `assembled_pivots.png`;
+fix labels in `labels.json` and rerun with `--labels`. Then play `rig.json` with `VectorRig`.
+
+## 4. Any pose to A-pose / T-pose, then auto-rig
 
 > **The automatic re-pose needs a PAID API key** (`FAL_KEY`, fal.ai, about $0.04 per view). Without it the
 > skill switches to the **free web mode**: `repose.py` writes a ready-to-paste prompt and an upload list,
