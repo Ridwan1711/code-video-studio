@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext } from "react";
 import * as THREE from "three";
 import { COLORS } from "./theme";
 
@@ -74,15 +74,20 @@ export const Toon: React.FC<{
   emissiveIntensity?: number;
   opacity?: number;
   side?: THREE.Side;
-}> = ({ color, map, missing, emissive, emissiveIntensity = 1, opacity = 1, side }) => {
+  /** keep `map` in the rehearsal look too (the grid floor) */
+  keepMap?: boolean;
+}> = ({ color, map, missing, emissive, emissiveIntensity = 1, opacity = 1, side, keepMap }) => {
   const { rehearsal } = useLook();
-  const c = useMemo(() => new THREE.Color(), []);
-  c.set(color).lerp(grey, rehearsal);
+  // a fresh hex string each render: R3F only re-applies props whose value changed
+  const c = `#${new THREE.Color(color).lerp(grey, rehearsal).getHexString()}`;
   const useChecker = missing && rehearsal > 0.5;
+  const tex = useChecker ? checker() : rehearsal > 0.5 && !keepMap ? null : map ?? null;
   return (
     <meshToonMaterial
+      // remount when the texture slot changes: three only recompiles the shader on a new material
+      key={tex ? tex.uuid : "plain"}
       color={useChecker ? "#ffffff" : c}
-      map={useChecker ? checker() : rehearsal > 0.5 ? null : map ?? null}
+      map={tex}
       gradientMap={toonRamp()}
       emissive={emissive ?? "#000000"}
       emissiveIntensity={emissiveIntensity * (1 - rehearsal)}

@@ -55,7 +55,10 @@ export const Film: React.FC<{ script: FilmScript; World: React.FC<WorldProps>; c
             <SkyAndLight />
             <Village rehearsal={reh} />
             <World f={f} t={t} rehearsal={reh} clock={clock} />
-            <Stickman3D pose={a.pose} expr={a.expr} talking={isTalking(words, f)} f={f} position={[a.x, 0, a.z]} rotY={a.rotY} {...s.look} />
+            {/* the narrator keeps his colours in the grey rehearsal world */}
+            <Look rehearsal={0}>
+              <Stickman3D pose={a.pose} expr={a.expr} talking={isTalking(words, f)} f={f} position={[a.x, 0, a.z]} rotY={a.rotY} {...s.look} />
+            </Look>
             <CameraRig keys={s.camera} />
           </Look>
         </ThreeCanvas>

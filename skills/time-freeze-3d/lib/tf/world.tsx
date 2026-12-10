@@ -34,7 +34,7 @@ export const SkyAndLight: React.FC<{ sun?: [number, number, number]; shadowSize?
       <directionalLight
         position={sun}
         intensity={2.6 - 1.2 * rehearsal}
-        color={rehearsal > 0.5 ? "#ffffff" : "#FFE7C2"}
+        color={rehearsal > 0.5 ? "#FFFFFF" : "#FFE7C2"}
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-14}
@@ -107,7 +107,7 @@ export const Ground: React.FC<{ roadWidth?: number }> = ({ roadWidth = 3.4 }) =>
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -40]} receiveShadow>
         <planeGeometry args={[160, 200]} />
-        <Toon color={reh ? "#ffffff" : "#ffffff"} map={reh ? grid : grass} />
+        <Toon color="#ffffff" map={reh ? grid : grass} keepMap />
       </mesh>
       {!reh && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -40]} receiveShadow>
