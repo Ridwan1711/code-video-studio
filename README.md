@@ -29,6 +29,7 @@ These are the **agent skills** behind our channels: stickman stories, pixel-art 
 | [`data-explainer`](skills/data-explainer) | Data stories from a validated `data.json` (every number with source, URL and date): bars, lines, donuts, maps, count-ups cued to the voice | 9:16 and 16:9 |
 | [`podcast-to-video`](skills/podcast-to-video) | A recorded conversation into a video: transcribe, diarize, word timeline, talking heads with auto cuts, captions, a clip finder | 9:16 |
 | [`hook-optimizer`](skills/hook-optimizer) | Scores the first 3 seconds of a storyboard, suggests stronger hooks, cuts Shorts from long videos | any |
+| [`directed-motion`](skills/directed-motion) | Animation that feels directed, not described: anticipation, squash & stretch, poses on twos, smear frames, hit-stop, impact frames, camera push and shake, follow-through, seamless loops, a painted finish. Two described-vs-directed Remotion examples (stickman kick, chibi jump) and a pure-function toolbox | any |
 | [`anti-slop`](skills/anti-slop) | Makes scripts, voice and motion stop feeling AI-generated: a linter (0-100), a rewrite guide for natural spoken Indonesian, TTS delivery and motion humanizers | any |
 
 Every skill is a `SKILL.md` playbook plus the code it needs (components, scripts, references), so
@@ -92,6 +93,7 @@ skills/
   8bit-education/        SKILL.md, kit/, scripts/, references/
   farmer-wawan/          SKILL.md, pixel/, templates/, scripts/, references/
   image-to-code/         SKILL.md, scripts/ (remove_bg, vectorize, image_to_vector, split_parts), templates/VectorRig.tsx, references/
+  directed-motion/       SKILL.md, lib/ (directing helpers, lightning), examples/ (two Remotion projects), references/
   kids-story/ data-explainer/ podcast-to-video/ hook-optimizer/ anti-slop/   SKILL.md, scripts/, references/
 docs/                    images for this README
 ```

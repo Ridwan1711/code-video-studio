@@ -160,6 +160,7 @@ force it in with `git add -f`.
 3. Compose from kit parts: `<Stage>` + backgrounds (`Room`, `Street`, `Sunburst`...) + `<Stickman look pose mood talking="auto">` + props/cards (`Sticker`, `InfoCard`, `Signboard`, `Burst`...) + `<Camera>` + HTML HUD (`TopBanner`, `HudCorner`). Pixel-sim uses `<PixelStage draw>` + engine helpers + `PixelPanel` / `LeaderCallout`.
 4. **Sync visuals to the words, not to guessed frame numbers**: `const cue = useCue(); <Sticker at={cue("dua puluh juta")} />`, `<Sfx name="ding" at={cue("approved")} />`, `look={frame < cue("agensi") ? "rags" : "boss"}`. Storyboard `sfxCues` can be `{ "sfx": "ding", "on": "<phrase>" }`, and persistent HUD values can change on a phrase with `<key>At` (see `storyValue`).
 5. Determinism rules still apply: no `Math.random()` (use `rand(key)` / `random(seed)`), no CSS transitions or `requestAnimationFrame`. Every motion is a pure function of `frame`.
+   Action beats (a jump, kick, strike, landing, reveal) follow [directed-motion](../directed-motion/SKILL.md): anticipation, hit-stop, impact frame, camera push, follow-through, loop check.
 6. Missing a component? Add a **generic** version to `.agents/skills/code-video-studio/kit/`, export it from `kit/index.ts`, check it in `projects/_kit-showcase`, then run `npm run sync-kit` in the project. Never edit `src/kit/` inside a project directly.
 
 ### Phase 6: Visual QA & Render
