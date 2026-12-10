@@ -1,0 +1,16 @@
+{
+  "title": "Waktu berhenti",
+  "style": "time-freeze-3d",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "ttsProvider": "edge",
+  "voice": "id-ID-ArdiNeural",
+  "scenes": [
+    { "id": "s1_freeze", "narration": "Stop! Pernah lihat video kayak gini? Waktunya berhenti. Bolanya diam di udara." },
+    { "id": "s2_rewind", "narration": "Mau mundur? Terus maju lagi? Bisa. Ini bukan editan. Ini kode." },
+    { "id": "s3_rehearsal", "narration": "Awalnya semua abu-abu. Tanpa warna. Tanpa tekstur. Terus kita nyalain... semuanya!" },
+    { "id": "s4_proof", "narration": "Sembilan ratus frame. Nol keyframe manual." },
+    { "id": "s5_cta", "narration": "Mau skill-nya? Komentar PAUSE." }
+  ]
+}

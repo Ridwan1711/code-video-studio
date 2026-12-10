@@ -1,0 +1,30 @@
+{
+  "name": "__SLUG__",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts MainVideo out/__SLUG__.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p --gl=angle --concurrency=4",
+    "still": "remotion still src/index.ts MainVideo out/preview.png --gl=angle --frame=60",
+    "render:cpu": "remotion render src/index.ts MainVideo out/__SLUG__.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p --gl=swangle --concurrency=1",
+    "typecheck": "tsc --noEmit",
+    "tts": "python ../../.agents/skills/code-video-studio/scripts/generate_tts.py --storyboard storyboard.json --out-dir public/audio",
+    "sync-tf": "node ../../.agents/skills/time-freeze-3d/scripts/sync_tf.mjs --project .",
+    "master": "python ../../.agents/skills/code-video-studio/scripts/master_audio.py --in out/__SLUG__.mp4"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.0",
+    "@remotion/cli": "^4.0.0",
+    "@remotion/google-fonts": "^4.0.0",
+    "@remotion/three": "^4.0.0",
+    "@react-three/fiber": "^9.0.0",
+    "three": "^0.170.0",
+    "@types/three": "^0.170.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/react": "^19.0.0"
+  }
+}
